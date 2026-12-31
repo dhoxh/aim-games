@@ -6,6 +6,7 @@
   <title>Aim Games</title>
   <meta name="description" content="A catalog of quick aim and reaction warm-ups for the browser, with your own crosshair and full customization.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='10' fill='red'/></svg>">
+  <link rel="preload" href="fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="modulepreload" href="js/store.js">
   <link rel="modulepreload" href="js/util.js">
@@ -42,6 +43,7 @@
     <section id="stage" aria-label="Game">
       <div id="board"></div>
       <div id="note" role="status"></div>
+      <div id="fps" hidden></div>
     </section>
     <aside id="panel" aria-label="Customize" hidden></aside>
   </main>

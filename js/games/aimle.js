@@ -1,5 +1,5 @@
 // The daily game: five challenges a day, the same for everyone, new at midnight.
-import { rand, pick, clamp, el, seedRandom } from '../util.js';
+import { rand, pick, clamp, el, wordmark, seedRandom } from '../util.js';
 import * as store from '../store.js';
 import reaction from './reaction.js';
 import tiles from './tiles.js';
@@ -109,10 +109,18 @@ export function status(day = today()) {
   return { day, scores: all[day] ?? [], played: done.length, best: Math.max(0, ...done.map(([, scores]) => total(scores))), streak };
 }
 
-const grade = p => p >= 80 ? 'good' : p >= 50 ? 'fair' : 'poor';
-const EMOJI = { good: '🟩', fair: '🟨', poor: '🟥' };
-export const squares = scores => el('span', { className: 'squares' },
-  ...CHALLENGES.map((_, i) => el('i', { className: scores[i] ? grade(scores[i].points) : '' })));
+// Ranks, by points per challenge. The same bars apply to the day's average.
+const RANKS = [
+  { name: 'Diamond', emoji: '💎', from: 95 }, { name: 'Platinum', emoji: '🏆', from: 85 }, { name: 'Gold', emoji: '🥇', from: 70 },
+  { name: 'Silver', emoji: '🥈', from: 50 }, { name: 'Bronze', emoji: '🥉', from: 25 }, { name: 'Unranked', emoji: '⚫', from: 0 },
+];
+export const rankOf = p => RANKS.find(r => p >= r.from);
+// A small ball in the rank's metal, or an empty one if there is no score yet.
+export const medal = r => {
+  const name = r && rankOf(r.points).name;
+  return el('i', { className: `medal ${name?.toLowerCase() ?? ''}`, title: name ?? '' });
+};
+const medals = scores => el('span', { className: 'medals' }, ...CHALLENGES.map((_, i) => medal(scores[i])));
 
 function countdown() {
   const now = new Date(), left = Math.max(0, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000;
@@ -137,10 +145,10 @@ export default {
       return b;
     };
     const card = (...content) => board.replaceChildren(el('div', { className: 'results daily' }, ...content));
-    const headline = (small, big, ...rest) => el('div', { className: 'headline' }, el('p', { textContent: small }), el('strong', { textContent: big }), ...rest);
+    const headline = (small, big, ...rest) => el('div', { className: 'headline' }, el('p', { textContent: small }), el('strong', {}, big), ...rest);
     const rows = () => el('ol', { className: 'plan' }, ...plan.map((c, i) => el('li', { className: scores[i] ? 'done' : i === scores.length ? 'now' : '' },
       el('b', { textContent: c.kind }), el('span', {}, `${c.title}. `, el('small', { textContent: c.text })),
-      scores[i] ? el('em', {}, el('i', { className: grade(scores[i].points) }), String(scores[i].points)) : el('em'))));
+      scores[i] ? el('em', {}, medal(scores[i]), rankOf(scores[i].points).name, el('b', { textContent: scores[i].points })) : el('em'))));
 
     // Space presses the main button, once it is ready.
     const next = action => {
@@ -150,7 +158,7 @@ export default {
 
     function intro() {
       card(
-        headline(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), `Aimle #${day}`),
+        headline(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), el('span', {}, wordmark('Aimle'), ` #${day}`)),
         el('p', { className: 'lead', textContent: 'Five challenges, about two minutes. Everyone gets the same ones, and they change at midnight.' }),
         rows(),
         el('div', { className: 'actions' }, button(scores.length ? 'Continue' : 'Play', start), el('span', { textContent: 'or press Space' })));
@@ -176,8 +184,8 @@ export default {
     function between() {
       const i = scores.length, last = scores[i - 1], c = plan[i];
       card(
-        headline(`${plan[i - 1].kind}: ${last.detail}`, `${last.points} points`),
-        el('p', { className: 'lead' }, squares(scores)),
+        headline(`${plan[i - 1].kind}: ${last.detail}`, `${last.points} points`, el('em', {}, medal(last), rankOf(last.points).name)),
+        el('p', { className: 'lead' }, medals(scores)),
         el('p', { className: 'lead' }, 'Next is ', el('b', { textContent: c.kind }), `. ${c.title}: ${c.text}`),
         el('div', { className: 'actions' }, button('Next', start), el('span', { textContent: 'or press Space' })));
       next(start);
@@ -186,13 +194,17 @@ export default {
     function final() {
       const { streak, played, best } = status(day), sum = total(scores);
       const timer = el('b', { textContent: countdown() });
-      const share = button('Copy result', async () => {
-        const text = `Aimle #${day} ${sum}/500\n${scores.map(r => EMOJI[grade(r.points)]).join('')}\n${location.origin}${location.pathname}#aimle`;
+      const rank = rankOf(sum / plan.length);
+      const text = `Aimle #${day} ${rank.emoji} ${rank.name} ${sum}/500\n${scores.map(r => rankOf(r.points).emoji).join('')}\n${location.origin}${location.pathname}#aimle`;
+      const share = button('Share', async () => {
+        // Phones get their share sheet. Everything else copies, ready to paste.
+        if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ text }).catch(() => {});
         try { await navigator.clipboard.writeText(text); share.textContent = 'Copied'; } catch { prompt('Copy your result:', text); }
+        ctx.wait(2000, () => { share.textContent = 'Share'; });
       });
       const again = button('Play again for practice', () => { practice = true; scores = []; start(); }, 'plain');
       card(
-        headline(practice ? `Aimle #${day}, practice run` : `Aimle #${day}`, `${sum} / 500`),
+        headline(practice ? `Aimle #${day}, practice run` : `Aimle #${day}`, `${sum} / 500`, el('em', {}, medal({ points: sum / plan.length }), rank.name)),
         rows(),
         el('dl', {}, ...[['Day streak', streak], ['Days played', played], ['Best day', `${best}`]].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v })))),
         el('p', { className: 'lead' }, 'Next Aimle in ', timer),

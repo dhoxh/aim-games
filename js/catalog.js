@@ -1,7 +1,7 @@
 import { CROSSHAIRS } from './cursor.js';
 import reaction from './games/reaction.js';
 import tiny from './games/tiny.js';
-import tiles from './games/tiles.js';
+import tiles3x3 from './games/tiles.js';
 import ballsheet from './games/ballsheet.js';
 import wall from './games/wall.js';
 import donttap from './games/donttap.js';
@@ -12,60 +12,68 @@ import aimle from './games/aimle.js';
 import schulte from './games/schulte.js';
 
 // Every game can have its own crosshair instead of the shared one.
-for (const game of [aimle, reaction, tiny, tiles, ballsheet, wall, donttap, float, defend, tracking, schulte]) {
+for (const game of [aimle, reaction, tiny, tiles3x3, ballsheet, wall, donttap, float, defend, tracking, schulte]) {
   game.settings.push('Crosshair', {
     key: 'crosshair', label: 'In this game', type: 'select', def: game.crosshair ?? 'shared', look: true,
     options: [['shared', 'Same as everywhere'], ...CROSSHAIRS.map(c => [c.id, c.name])],
   });
 }
 
-/* Pictures: t target, c cursor, b board, g grid lines, l path, n numbers, h hit */
-const cursor = (x, y, r = 4.5) => `<circle class="c" cx="${x}" cy="${y}" r="${r}"/>`;
-const dots = (r, ...spots) => `<g class="t">${spots.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`;
-const pill = (x, y, w = 14, h = 34) => `<rect class="t" x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${w / 2}"/>`;
-const board = (n, inside = '') => {
-  const lines = Array.from({ length: n - 1 }, (_, i) => 20 + 60 / n * (i + 1)).map(p => `M${p} 20v60M20 ${p}h60`).join('');
-  return `<rect class="b" x="20" y="20" width="60" height="60"/>${inside}<path class="g" d="M20 20h60v60H20z${lines}"/>`;
-};
-const numbers = (...list) => `<g class="n">${list.map((n, i) => n && `<text x="${30 + i % 3 * 20}" y="${31 + Math.floor(i / 3) * 20}">${n}</text>`).join('')}</g>`;
-const path = d => `<path class="l" d="${d}"/>`;
+/* Thumbnails, 160 by 100. Black shapes fill the frame, the red ball is the player, and fading copies show movement.
+   Classes: t target, c player, b board, g grid lines, n numbers, h found, blob. */
+const red = (x, y, r = 7, o = 1) => `<circle class="c" cx="${x}" cy="${y}" r="${r}" opacity="${o}"/>`;
+const dot = (x, y, r, o = 1) => `<circle class="t" cx="${x}" cy="${y}" r="${r}" opacity="${o}"/>`;
+const pill = (x, y, o = 1) => `<rect class="t" x="${x - 9}" y="${y - 22}" width="18" height="44" rx="9" opacity="${o}"/>`;
+// Ghosts of a pill along the way to where it is now, which is the last spot.
+const pills = (...spots) => spots.map(([x, y], i) => pill(x, y, i === spots.length - 1 ? 1 : 0.07 + 0.3 * ((i + 1) / spots.length) ** 2)).join('');
+const tiles = (size, ...spots) => spots.map(([x, y]) => `<rect class="t" x="${x}" y="${y}" width="${size}" height="${size}"/>`).join('');
+const board = (inside, w = 40, h = 40, top = -10) => '<rect class="b" width="160" height="100"/>' + inside
+  + `<path class="g" d="${[1, 2, 3].map(i => `M${i * w} 0v100`).join('')}${[1, 2].map(i => `M0 ${top + i * h}h160`).join('')}"/>`;
+const numbers = (list, o = 1) => `<g class="n" opacity="${o}">${list.map((n, i) => n && `<text x="${20 + i % 4 * 40}" y="${17.5 + Math.floor(i / 4) * 33.3}">${n}</text>`).join('')}</g>`;
+const table = inside => board(inside, 40, 33.3, 0);
+const wallOfBalls = Array.from({ length: 35 }, (_, i) => [6 + i % 7 * 26 - (Math.floor(i / 7) % 2 ? 13 : 0), 4 + Math.floor(i / 7) * 23])
+  .map(([x, y]) => x === 84 && y === 50 ? '' : dot(x, y, 9.5)).join('');
 
 // `set` picks the mode. An entry's page is #slug.
 const entry = (slug, game, name, hint, picture, set = {}) => ({ slug, game, name, hint, picture, set });
 
 export const DAILY = entry('aimle', aimle, 'Aimle', 'Five new challenges every day', '');
 
+// Sections are laid out in rows of seven.
 export const CATALOG = [
   ['Reaction', [
-    entry('reaction', reaction, 'Reaction', 'Click when it turns yellow', '<rect x="8" y="22" width="84" height="56" rx="6" fill="#ffd60a"/>' + cursor(50, 50), { mode: 'click' }),
-    entry('flick', reaction, 'Flick', 'Snap to the ball', dots(12, [68, 38]) + path('M30 68L54 47') + cursor(28, 70), { mode: 'flick' }),
-  ]],
-  ['Clicking', [
-    entry('tiny', tiny, 'Tiny Targets', 'Small dots, precise clicks', dots(3, [20, 34], [78, 28], [64, 72], [30, 76]) + '<path fill="#000" d="M44 38h12v6h6v12h-6v6H44v-6h-6V44h6z"/><path fill="#fff" d="M48 42h4v6h6v4h-6v6h-4v-6h-6v-4h6z"/>'),
-    entry('tiles', tiles, 'Tile Frenzy', 'Three tiles, no grid', '<path class="t" d="M20 20h16v16H20zM64 42h16v16H64zM42 64h16v16H42z"/>' + cursor(28, 28)),
-    entry('ballsheet', ballsheet, 'Ballsheet', 'Eat to stay alive', path('M30 34L62 62') + dots(12, [70, 68]) + cursor(30, 34, 7)),
-    entry('wall', wall, 'Ballsheet Wall', 'Clear every ball', dots(6, [2, 24], [22, 18], [42, 26], [62, 17], [82, 25], [102, 20], [12, 48], [32, 46], [72, 50], [92, 46], [0, 74], [20, 78], [42, 70], [62, 80], [82, 72], [100, 78]) + cursor(52, 48)),
-    entry('donttap', donttap, "Don't Tap", 'Only the dark tiles', board(4, '<path class="t" d="M35 20h15v15H35zM65 35h15v15H65zM20 65h15v15H20z"/>') + cursor(42.5, 27.5), { mode: 'frenzy' }),
-    entry('patterns', donttap, 'Patterns', 'Clear each pattern', board(4, '<path class="t" d="M35 35h30v30H35z"/>') + cursor(42.5, 42.5), { mode: 'patterns' }),
+    entry('reaction', reaction, 'Reaction', 'Click on yellow', '<rect width="160" height="100" fill="#ffd60a"/>' + red(80, 50, 13), { mode: 'click' }),
+    entry('flick', reaction, 'Flick', 'Snap to the ball', dot(118, 40, 28) + red(20, 86, 7, 0.12) + red(39, 76, 7, 0.25) + red(59, 66, 7, 0.5) + red(79, 56), { mode: 'flick' }),
   ]],
   ['Moving', [
-    entry('float', float, 'Float', 'Moving targets, Pasu style', path('M4 66C16 44 28 42 36 52M96 34C84 20 72 22 66 32') + dots(9, [40, 56], [62, 36], [88, 74], [14, 24]) + cursor(62, 36)),
-    entry('defend', defend, 'Defend', 'Keep them off the blob', '<circle class="blob" cx="50" cy="50" r="15"/><circle cx="45" cy="47" r="2.2"/><circle cx="55" cy="47" r="2.2"/>' + dots(6, [6, 28], [96, 22], [88, 78], [20, 84]) + path('M14 32L30 40M88 26L70 38M81 73L68 64M25 79L36 66') + cursor(96, 22)),
-  ]],
-  ['Tracking', [
-    entry('smooth', tracking, 'Smooth', 'Long, gentle curves', path('M4 62C18 20 34 20 50 50S82 76 96 40') + pill(50, 50) + cursor(50, 50), { track: 'cursor', motion: 'smooth' }),
-    entry('jump', tracking, 'Jump', 'It runs and jumps', path('M2 80h20C30 24 46 24 54 80h44') + pill(38, 40) + cursor(38, 40), { track: 'cursor', motion: 'jump' }),
-    entry('flick-track', tracking, 'Flick Track', 'It snaps, you follow', path('M18 66L68 38') + '<g opacity=".25">' + pill(16, 66) + '</g>' + pill(76, 36) + cursor(76, 36), { track: 'cursor', motion: 'flick' }),
-    entry('rhythm', tracking, 'Rhythmic', 'Swings to a beat', path('M4 50C18 14 32 14 50 50S82 86 96 50') + pill(50, 50) + cursor(50, 50), { track: 'cursor', motion: 'rhythm' }),
-    entry('sporadic', tracking, 'Sporadic', 'Sudden changes', path('M6 70L24 28 40 62 58 40 70 74 94 30') + pill(58, 44) + cursor(58, 44), { track: 'cursor', motion: 'sporadic' }),
-    entry('tracking', tracking, 'Mixed', 'It glides, then darts', path('M8 62C22 20 36 20 46 50L62 26 74 70 92 40') + pill(46, 50) + cursor(46, 50), { track: 'cursor', motion: 'mixed' }),
-    entry('eyes', tracking, 'Eyes Only', 'Follow without the cursor', path('M4 50C18 14 32 14 50 50S82 86 96 50') + pill(50, 50), { track: 'eyes' }),
+    entry('float', float, 'Float', 'They move, Pasu style', dot(22, 88, 13, 0.08) + dot(30, 64, 13, 0.2) + dot(42, 38, 13) + dot(128, 96, 18, 0.08) + dot(122, 68, 18, 0.2) + dot(110, 34, 18) + dot(74, 104, 10, 0.2) + dot(76, 82, 10) + red(110, 34)),
+    entry('defend', defend, 'Defend', 'Keep them off the blob', '<circle class="blob" cx="80" cy="50" r="25"/><circle cx="72" cy="45" r="3.4"/><circle cx="88" cy="45" r="3.4"/>' + dot(10, 16, 17) + dot(146, 30, 11) + dot(134, 96, 18) + dot(24, 84, 9) + red(146, 30, 5)),
   ]],
   ['Numbers', [
-    entry('schulte', schulte, 'Schulte', 'Find them in order', board(3, numbers(7, 2, 5, 4, 9, 1, 8, 3, 6)) + cursor(78, 57), { mode: 'classic' }),
-    entry('schulte-frenzy', schulte, 'Schulte Frenzy', 'Three numbers at a time', board(3, numbers('', 2, '', '', '', 1, 3)) + cursor(78, 57), { mode: 'frenzy' }),
-    entry('schulte-blind', schulte, 'Schulte Blind', 'They hide after the first', board(3, '<rect class="h" x="60" y="40" width="20" height="20"/>') + cursor(70, 50), { mode: 'blind' }),
+    entry('schulte', schulte, 'Schulte', 'Find them in order', table(numbers([7, 2, 10, 5, 4, 9, 1, 12, 11, 6, 3, 8])) + red(114, 60, 5.5), { mode: 'classic' }),
+    entry('schulte-frenzy', schulte, 'Schulte Frenzy', 'Three numbers at a time', table(numbers(['', 2, '', '', '', '', '', 1, 3, '', '', ''])) + red(154, 60, 5.5), { mode: 'frenzy' }),
+    entry('schulte-blind', schulte, 'Schulte Blind', 'They hide after one', table('<rect class="h" x="80" y="33.3" width="40" height="33.3"/>' + numbers([7, 2, 10, 5, 4, 9, '', 12, 11, 6, 3, 8], 0.07)) + red(100, 50, 5.5), { mode: 'blind' }),
+  ]],
+  ['Clicking', [
+    entry('tiny', tiny, 'Tiny Targets', 'Small and precise', dot(28, 30, 2.5) + dot(62, 72, 2.5) + dot(96, 22, 2.5) + dot(136, 64, 2.5) + dot(112, 84, 2.5) + red(82, 48, 5)),
+    entry('tiles', tiles3x3, 'Tile Frenzy', 'Three tiles, no grid', tiles(32, [22, -6], [106, 34], [64, 74]) + red(122, 50)),
+    entry('ballsheet', ballsheet, 'Ballsheet', 'Eat to stay alive', dot(26, 70, 16, 0.08) + dot(58, 28, 16, 0.18) + red(84, 68, 10) + dot(126, 36, 16)),
+    entry('wall', wall, 'Ballsheet Wall', 'Clear every ball', wallOfBalls + red(84, 50)),
+    entry('donttap', donttap, "Don't Tap", 'Only the dark tiles', board(tiles(40, [0, -10], [80, 30], [120, 70])) + red(100, 50), { mode: 'frenzy' }),
+    entry('patterns', donttap, 'Patterns', 'Clear each pattern', board(tiles(40, [40, -10], [40, 30], [80, 30], [80, 70])) + red(60, 50), { mode: 'patterns' }),
+  ]],
+  ['Tracking', [
+    entry('smooth', tracking, 'Smooth', 'Long, gentle curves', pills([14, 70], [38, 48], [66, 36], [96, 40], [126, 58]) + red(126, 58), { track: 'cursor', motion: 'smooth' }),
+    entry('jump', tracking, 'Jump', 'It runs and jumps', '<rect class="t" y="96" width="160" height="4"/>' + pills([14, 74], [36, 74], [54, 50], [76, 32], [102, 28]) + red(102, 28), { track: 'cursor', motion: 'jump' }),
+    entry('flick-track', tracking, 'Flick Track', 'It snaps, you follow', pill(30, 66, 0.15) + red(52, 59, 7, 0.15) + red(74, 51, 7, 0.3) + red(97, 43, 7, 0.6) + pill(128, 36) + red(128, 36), { track: 'cursor', motion: 'flick' }),
+    entry('rhythm', tracking, 'Rhythmic', 'Swings to a beat', pills([16, 34], [48, 66], [80, 34], [112, 66], [144, 34]) + red(144, 34), { track: 'cursor', motion: 'rhythm' }),
+    entry('sporadic', tracking, 'Sporadic', 'Sudden changes', pills([18, 72], [66, 24], [40, 50], [96, 78], [134, 38]) + red(134, 38), { track: 'cursor', motion: 'sporadic' }),
+    entry('tracking', tracking, 'Mixed', 'It glides, then darts', pills([10, 62], [30, 48], [52, 44], [74, 52], [104, 24], [138, 70]) + red(138, 70), { track: 'cursor', motion: 'mixed' }),
+    entry('eyes', tracking, 'Eyes Only', 'No cursor, just eyes', '<path class="t" d="M14 50Q80-22 146 50Q80 122 14 50z"/><circle class="b" cx="80" cy="50" r="27"/>' + dot(88, 46, 14), { track: 'eyes' }),
   ]],
 ];
 
 export const ENTRIES = [DAILY, ...CATALOG.flatMap(([, entries]) => entries)];
+
+// The catalog entry that matches a game with these settings.
+export const entryFor = (game, s) => ENTRIES.find(e => e.game === game && Object.entries(e.set).every(([key, value]) => s[key] === value));

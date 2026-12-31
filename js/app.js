@@ -1,7 +1,7 @@
 import * as store from './store.js';
-import { el, svg } from './util.js';
+import { el, svg, wordmark } from './util.js';
 import { resultsCard } from './results.js';
-import { CATALOG, DAILY, ENTRIES } from './catalog.js';
+import { CATALOG, DAILY, ENTRIES, entryFor } from './catalog.js';
 import * as aimle from './games/aimle.js';
 import { CROSSHAIRS, CROSSHAIR_SETTINGS, crosshairImage, cursorCss, cursorRadius } from './cursor.js';
 
@@ -13,6 +13,7 @@ const GLOBAL = [
   { key: 'targetOpacity', label: 'Target opacity', type: 'range', min: 5, max: 100, step: 5, unit: '%', def: 100 },
   { key: 'hit', label: 'Hit color', type: 'color', def: '#1a9c4b' },
   { key: 'miss', label: 'Miss color', type: 'color', def: '#d92d20' },
+  { key: 'fps', label: 'Show FPS', type: 'toggle', def: true },
   'Crosshair',
   ...CROSSHAIR_SETTINGS,
   'Sound',
@@ -47,6 +48,29 @@ function applyGlobal() {
   const light = r * 0.299 + g * 0.587 + b * 0.114 > 128;
   root.setProperty('--ink', light ? '#111' : '#f4f4f4');
   root.colorScheme = light ? 'light' : 'dark';
+}
+
+// Counts drawn frames, twice a second, while a game is open.
+let fpsFrame;
+function countFps() {
+  cancelAnimationFrame(fpsFrame);
+  const readout = $('fps');
+  readout.hidden = !game || !global.fps;
+  readout.textContent = '';
+  if (readout.hidden) return;
+  let since, frames = 0;
+  const tick = t => {
+    since ??= t;
+    if (t - since >= 500) {
+      // A longer gap means the tab was in the background.
+      if (t - since < 2000) readout.textContent = `${Math.round(frames * 1000 / (t - since))} fps`;
+      since = t;
+      frames = 0;
+    }
+    frames++;
+    fpsFrame = requestAnimationFrame(tick);
+  };
+  fpsFrame = requestAnimationFrame(tick);
 }
 
 let audio;
@@ -173,25 +197,36 @@ function launch(g, s, radius, onFinish, parent) {
 
 /* ---------- catalog and pages ---------- */
 
-function dailyStrip() {
+function thumbnail(picture) {
+  const image = svg('svg', { viewBox: '0 0 160 100', class: 'thumb', 'aria-hidden': true }), scene = svg('g', { class: 'scene' });
+  scene.innerHTML = picture;
+  image.append(scene);
+  return image;
+}
+
+function dailyFeature() {
   const { day, scores, streak } = aimle.status(), done = scores.length === 5;
-  return el('section', { className: 'today' }, el('h2', { textContent: 'Daily' }),
-    el('a', { href: `#${DAILY.slug}` },
-      el('strong', { textContent: `Aimle #${day}` }),
-      el('span', { textContent: DAILY.hint }),
-      aimle.squares(scores),
-      el('b', { textContent: done ? `${DAILY.game.total(scores)} / 500${streak > 1 ? `, ${streak} days in a row` : ''}` : scores.length ? 'Continue' : 'Play' })));
+  const plan = aimle.challenges(day).map((c, i) => {
+    const { picture } = entryFor(c.game, { ...store.getDefaults(c.game.settings), ...c.set });
+    return el('li', {}, thumbnail(picture), el('b', { textContent: c.kind }),
+      scores[i] ? el('em', {}, aimle.medal(scores[i]), String(scores[i].points)) : el('span', { textContent: c.title }));
+  });
+  return el('a', { className: 'today', href: `#${DAILY.slug}` },
+    el('div', {},
+      el('p', { textContent: `Daily #${day}${streak > 1 ? `, ${streak} days in a row` : ''}` }),
+      el('h2', {}, wordmark('Aimle')),
+      el('span', { className: 'go', textContent: done ? `${DAILY.game.total(scores)} / 500` : scores.length ? 'Continue' : 'Play today’s five' })),
+    el('ol', {}, ...plan));
 }
 
 function drawCatalog() {
-  home.replaceChildren(dailyStrip(), ...CATALOG.map(([title, entries]) => el('section', {},
+  const sections = CATALOG.map(([title, entries]) => el('section', {},
     el('h2', { textContent: title }),
-    el('ul', {}, ...entries.map(({ slug, game: g, name, hint, picture, set }) => {
-      const image = svg('svg', { viewBox: '-39 0 178 100', 'aria-hidden': true });
-      image.innerHTML = picture;
-      return el('li', {}, el('a', { href: `#${slug}` }, image,
-        el('h3', {}, name, el('b', { textContent: rules(g, set).best ?? '' })), el('p', { textContent: hint })));
-    })))));
+    el('ul', {}, ...entries.map(({ slug, game: g, name, hint, picture, set }) => el('li', {}, el('a', { href: `#${slug}` },
+      thumbnail(picture),
+      el('h3', {}, name, el('b', { textContent: rules(g, set).best ?? '' })), el('p', { textContent: hint })))))));
+  sections.forEach((section, i) => section.style.setProperty('--n', CATALOG[i][1].length));
+  home.replaceChildren(dailyFeature(), el('div', { className: 'catalog' }, ...sections));
 }
 
 // Shows the entry named in the URL, or the catalog.
@@ -201,18 +236,20 @@ function route() {
   if (entry) store.setSettings(game.id, entry.set);
   home.hidden = !!game;
   stage.hidden = quick.hidden = hud.hidden = $('back').hidden = !game;
-  $('title').textContent = game?.name ?? 'Aim Games';
+  $('title').replaceChildren(game ? game.name : wordmark('Aim Games'));
+  document.body.classList.toggle('playing', !!game);
   document.title = entry ? `${entry.name} · Aim Games` : 'Aim Games';
   panelTab = game ? 'game' : 'global';
   drawPanel();
   drawQuick();
+  countFps();
   restart();
 }
 
 // After a mode change, keeps the URL on the matching catalog entry.
 function syncUrl() {
   const s = store.getSettings(game.id, game.settings);
-  const entry = ENTRIES.find(e => e.game === game && Object.entries(e.set).every(([key, value]) => s[key] === value));
+  const entry = entryFor(game, s);
   history.replaceState(null, '', `#${entry.slug}`);
   document.title = `${entry.name} · Aim Games`;
 }
@@ -266,6 +303,7 @@ function drawPanel() {
   };
   const changed = () => {
     applyGlobal();
+    countFps();
     showRelevant();
     if (game) syncUrl();
     drawQuick();

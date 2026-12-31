@@ -6,7 +6,7 @@ Quick aim and reaction warm-ups in the browser. Plain HTML, CSS and JavaScript: 
 
 ## Aimle, the daily game
 
-Five challenges a day, about two minutes: flick, click, float, track and defend. The scenarios are built from the date, so everyone gets the same ones, and they change at midnight in your time zone. Your first run counts, up to 500 points, and you can copy the result to share. After that you can replay it for practice.
+Five challenges a day, about two minutes: flick, click, float, track and defend. The scenarios are built from the date, so everyone gets the same ones, and they change at midnight in your time zone. Your first run counts, up to 500 points. Each challenge earns a rank, from Bronze to Diamond, and **Share** turns the day into a line of emoji. After that you can replay it for practice.
 
 There is no server. Scores and streaks live in your browser.
 
@@ -28,7 +28,7 @@ Every entry has its own link, such as https://dhoxh.github.io/aim-games/#tiny.
 
 ## Customizing
 
-Open **Customize**. Each game has its own rules. **Look & crosshair** applies everywhere: background, board and target colors, target opacity, sound, and the crosshair (ball, dot, ring, two pluses or the normal arrow, with adjustable size, color, outline and opacity). Any game can also use its own crosshair; Tiny Targets starts with the plus.
+Open **Customize**. Each game has its own rules. **Look & crosshair** applies everywhere: background, board and target colors, target opacity, sound, the FPS counter, and the crosshair (ball, dot, ring, two pluses or the normal arrow, with adjustable size, color, outline and opacity). Any game can also use its own crosshair; Tiny Targets starts with the plus.
 
 Everything is saved in your browser. Personal bests are kept separately for each set of rules, so changing the ball size starts a new record, while changing a color does not.
 
@@ -47,6 +47,8 @@ Then open http://localhost:8000. Opening `index.html` directly won't work, becau
 3. To use it in Aimle, add scenarios for it in `js/games/aimle.js`.
 
 ## Credits
+
+The typeface is [Jost](https://github.com/indestructible-type/Jost), under the SIL Open Font License (`fonts/LICENSE`).
 
 Ballsheet, Don't Tap and Schulte are written from scratch, based on the rules of these games:
 

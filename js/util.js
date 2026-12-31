@@ -49,6 +49,14 @@ export function svg(tag, attrs = {}, ...kids) {
   return node;
 }
 
+// The site's lettering: the dot of each i is the player's ball.
+export function wordmark(text) {
+  const node = el('span', { className: 'wordmark' }, ...text.split(/(i)/).map(part => part === 'i' ? el('i', { textContent: 'ı' }) : part));
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', text);
+  return node;
+}
+
 // A target centered on (x, y) of its parent: a ball, or a pill if it is taller than it is wide.
 export function ball(size, height = size) {
   const node = el('div', { className: 'ball' });
