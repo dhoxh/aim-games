@@ -46,6 +46,10 @@ Then open http://localhost:8000. Opening `index.html` directly won't work, becau
 2. Add it to `js/catalog.js`: once in the list of games, and once per catalog entry. An entry can preset a mode.
 3. To use it in Aimle, add scenarios for it in `js/games/aimle.js`.
 
+## Publishing a change
+
+Run `./stamp.sh` before you commit a change to a script or the stylesheet. It tags every file with a new version, so nobody's browser mixes old cached files with new ones. New script files also need a line in the import map in `index.html`.
+
 ## Credits
 
 The typeface is [Jost](https://github.com/indestructible-type/Jost), under the SIL Open Font License (`fonts/LICENSE`).
