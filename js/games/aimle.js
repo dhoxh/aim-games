@@ -26,7 +26,7 @@ const paceScore = (time, ms) => r => points((r.value ?? 0) * ms / (time * 1000) 
 const near = (min, max, step = 1) => +(Math.round(rand(min, max) / step) * step).toFixed(1);
 
 const flick = (title, text, set) => () => {
-  const s = { mode: 'flick', confirm: false, hit: 'center', balls: near(6, 8), ...set() }, par = 230 + reach(4.5 * (s.spread ?? 80), s.size);
+  const s = { mode: 'flick', confirm: false, hit: 'center', balls: near(6, 8), delayMin: 500, delayMax: 1800, ...set() }, par = 230 + reach(4.5 * (s.spread ?? 80), s.size);
   return { title, text, game: reaction, set: s, score: r => points((2.2 - (r.value ?? Infinity) / par) / 1.4 * (r.share ?? 0)) };
 };
 // `best` is the time on target (%) of a steady player, fitted to a simulated one that reacts
@@ -185,7 +185,6 @@ export default {
     }
 
     function final() {
-      ctx.release();
       const { streak, played, best } = status(day), sum = total(scores);
       const timer = el('b', { textContent: countdown() });
       const rank = rankOf(sum / plan.length);

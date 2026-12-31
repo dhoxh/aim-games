@@ -1,4 +1,4 @@
-import { pick, shuffle, clamp, mean, el, svg, fmtMs, fmtTime } from '../util.js';
+import { pick, shuffle, clamp, mean, el, svg, placeOf, fmtMs, fmtTime } from '../util.js';
 
 /* ---------- counting orders: the sequence for n numbers ---------- */
 
@@ -252,7 +252,7 @@ export default {
     }
 
     const track = e => {
-      const box = grid.getBoundingClientRect();
+      const box = s.tableSpin === 'off' ? placeOf(grid) : grid.getBoundingClientRect();
       path.push({ x: (e.clientX - box.left) / box.width * 100, y: (e.clientY - box.top) / box.height * 100 });
     };
 
@@ -261,7 +261,7 @@ export default {
       track(e);
       if (!s.flashlight) return;
       const reach = grid.clientWidth * s.beam / 100;
-      const spots = els.map(c => c.getBoundingClientRect());
+      const spots = els.map(c => s.tableSpin === 'off' ? placeOf(c) : c.getBoundingClientRect());
       spots.forEach((r, i) => {
         const far = Math.hypot(r.x + r.width / 2 - e.clientX, r.y + r.height / 2 - e.clientY);
         els[i].firstChild.style.opacity = clamp((reach - far) / (reach * 0.15) + 0.5, 0, 1);

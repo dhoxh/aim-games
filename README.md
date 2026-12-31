@@ -28,13 +28,7 @@ Every entry has its own link, such as https://dhoxh.github.io/aim-games/#tiny.
 
 ## Customizing
 
-Open **Customize**. Each game has its own rules. **Mouse & look** applies everywhere: background, board and target colors, target opacity, sound, the FPS counter, and the crosshair (ball, dot, ring, two pluses or the normal arrow, with adjustable size, color, outline and opacity). Any game can also use its own crosshair; Tiny Targets starts with the plus.
-
-### cm/360
-
-Under **Mouse & look**, set Sensitivity to cm/360 and enter your DPI and cm/360. The mouse is locked while you play, and Esc frees it.
-
-The games are flat, so there is no real 360. A short flick moves the crosshair as far as it would near the middle of the screen in a shooter with a 103° field of view.
+Open **Customize**. Each game has its own rules. **Look & crosshair** applies everywhere: background, board and target colors, target opacity, sound, the FPS counter, and the crosshair (ball, dot, ring, two pluses or the normal arrow, with adjustable size, color, outline and opacity). Any game can also use its own crosshair; Tiny Targets starts with the plus.
 
 Everything is saved in your browser. Personal bests are kept separately for each set of rules, so changing the ball size starts a new record, while changing a color does not.
 

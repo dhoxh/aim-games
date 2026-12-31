@@ -1,4 +1,4 @@
-import { ball, pointIn, distanceTo, HIT_WITH } from '../util.js';
+import { ball, pointIn, placeOf, distanceTo, HIT_WITH } from '../util.js';
 import { mover } from '../motion.js';
 
 const pct = v => `${v.toFixed(1)}%`;
@@ -38,7 +38,7 @@ export default {
 
   play({ s, board, cursorRadius, ...ctx }) {
     const height = s.shape === 'pill' ? s.size * s.tall : s.size;
-    const target = ball(s.size, height), scored = s.track === 'cursor';
+    const target = ball(s.size, height, true), scored = s.track === 'cursor';
     const reach = s.size / 2 + (s.hit === 'edge' ? cursorRadius : 0);
     const at = { x: 0, y: 0, vx: 0, vy: 0 }, move = mover(s, at, () => ctx.sound('hit'));
     let pointer = { x: -1e4, y: -1e4 }, started = false, last, elapsed = 0;
@@ -61,7 +61,7 @@ export default {
       const dt = Math.min((t - (last ?? t)) / 1000, 0.1);
       last = t;
       if (!dt) return;
-      const w = board.clientWidth, h = board.clientHeight;
+      const { width: w, height: h } = placeOf(board);
       move(dt, Math.max(0, w - s.size) / 2 * s.spread / 100, Math.max(0, h - height) / 2 * s.spread / 100);
       target.move(w / 2 + at.x, h / 2 + at.y);
       elapsed += dt;

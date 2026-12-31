@@ -15,8 +15,8 @@ export default {
     'Run',
     { key: 'mode', label: 'Mode', type: 'select', def: 'click', quick: true, options: [['click', 'Click'], ['flick', 'Flick']] },
     { key: 'balls', label: 'Rounds', type: 'range', min: 1, max: 100, step: 1, def: 10 },
-    { key: 'delayMin', label: 'Shortest wait', type: 'range', min: 0, max: 10000, step: 50, unit: 'ms', def: 500 },
-    { key: 'delayMax', label: 'Longest wait', type: 'range', min: 0, max: 10000, step: 50, unit: 'ms', def: 1800 },
+    { key: 'delayMin', label: 'Shortest wait', type: 'range', min: 0, max: 10000, step: 50, unit: 'ms', def: 1000, look: true },
+    { key: 'delayMax', label: 'Longest wait', type: 'range', min: 0, max: 10000, step: 50, unit: 'ms', def: 3000, look: true },
     { key: 'vanish', label: 'Too late after (0 = never)', type: 'range', min: 0, max: 5000, step: 50, unit: 'ms', def: 0 },
     { key: 'strict', label: 'A mistake ends the run', type: 'toggle', def: false },
     { key: 'confirm', label: 'Wait for a click between rounds', type: 'toggle', def: true, look: true },
@@ -62,7 +62,9 @@ export default {
       if (flicking) { say(''); ctx.note(round ? '' : waitText); } else say(waitText);
       show(false);
       clearTimeout(timer);
-      timer = ctx.wait(rand(Math.min(s.delayMin, s.delayMax), Math.max(s.delayMin, s.delayMax)), () => {
+      // Whatever the settings, never spring the first round on someone who has just started.
+      const pause = rand(Math.min(s.delayMin, s.delayMax), Math.max(s.delayMin, s.delayMax));
+      timer = ctx.wait(round || early ? pause : Math.max(1000, pause), () => {
         place();
         // Start the clock on the frame after the change is drawn, which is when it reaches the screen.
         ctx.raf(() => {

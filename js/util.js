@@ -58,8 +58,9 @@ export function wordmark(text) {
 }
 
 // A target centered on (x, y) of its parent: a ball, or a pill if it is taller than it is wide.
-export function ball(size, height = size) {
-  const node = el('div', { className: 'ball' });
+// `moving` gives it its own GPU layer, so moving it never repaints anything.
+export function ball(size, height = size, moving = false) {
+  const node = el('div', { className: moving ? 'ball moving' : 'ball' });
   node.style.width = `${size}px`;
   node.style.height = `${height}px`;
   node.core = (height - size) / 2; // half the straight part of a pill
@@ -71,10 +72,21 @@ export function ball(size, height = size) {
   return node;
 }
 
-// Pointer position relative to an element, and its distance to a ball inside that element.
+// Where an element is on the page. Measured once, and again only after something resizes, because
+// measuring on every frame or mouse move makes the browser work out the whole layout each time.
+const places = new Map();
+export const forgetPlaces = () => places.clear();
+addEventListener('resize', forgetPlaces);
+export function placeOf(node) {
+  let place = places.get(node);
+  if (!place) places.set(node, place = node.getBoundingClientRect());
+  return place;
+}
+
+// Pointer position relative to an element.
 export function pointIn(e, node) {
-  const box = node.getBoundingClientRect();
-  return { x: e.clientX - box.left - node.clientLeft, y: e.clientY - box.top - node.clientTop };
+  const place = placeOf(node);
+  return { x: e.clientX - place.left, y: e.clientY - place.top };
 }
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // Distance to the middle line of a ball or pill: it is hit when this is within half its width.

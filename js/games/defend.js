@@ -1,4 +1,4 @@
-import { rand, pick, mean, el, ball, pointIn, distance, fmtMs, fmtTime } from '../util.js';
+import { rand, pick, mean, el, ball, pointIn, placeOf, distance, fmtMs, fmtTime } from '../util.js';
 
 // Attackers: size and speed are multiples of the settings, hits is how many clicks they take.
 const KINDS = {
@@ -49,12 +49,12 @@ export default {
     const harder = () => 1 + s.ramp / 100 * clock / 10;
 
     function spawn(now) {
-      const kind = KINDS[pick(WAVES[s.wave])], size = s.size * kind.size, a = ball(size);
+      const kind = KINDS[pick(WAVES[s.wave])], size = s.size * kind.size, a = ball(size, size, true), { width, height } = placeOf(board);
       a.angle = rand(0, 2 * Math.PI);
       // Start just outside whichever edge lies in that direction.
-      a.far = Math.min(board.clientWidth / 2 / Math.abs(Math.cos(a.angle)), board.clientHeight / 2 / Math.abs(Math.sin(a.angle))) + size / 2;
+      a.far = Math.min(width / 2 / Math.abs(Math.cos(a.angle)), height / 2 / Math.abs(Math.sin(a.angle))) + size / 2;
       // Scaled so the short way in from the top takes as long as the long way in from the side.
-      const fair = a.far / ((board.clientWidth + board.clientHeight) / 4);
+      const fair = a.far / ((width + height) / 4);
       Object.assign(a, { size, hits: kind.hits, pace: s.speed * kind.speed * fair * (1 + (harder() - 1) / 2), born: now, swing: rand(0, 6), side: pick([-1, 1]) });
       attackers.push(a);
       board.append(a);
@@ -63,10 +63,11 @@ export default {
     }
 
     function place(a, dt, now) {
+      const { width, height } = placeOf(board);
       a.far -= a.pace * dt;
       if (s.path === 'spiral') a.angle += a.side * a.pace * dt / Math.max(a.far, 60) * 0.8;
       const angle = a.angle + (s.path === 'weave' ? Math.sin(now / 260 + a.swing) * 55 / Math.max(a.far, 90) : 0);
-      a.move(board.clientWidth / 2 + Math.cos(angle) * a.far, board.clientHeight / 2 + Math.sin(angle) * a.far);
+      a.move(width / 2 + Math.cos(angle) * a.far, height / 2 + Math.sin(angle) * a.far);
     }
 
     const remove = a => { a.remove(); attackers = attackers.filter(b => b !== a); };
@@ -74,7 +75,7 @@ export default {
     function hurt() {
       health--;
       ctx.sound('miss');
-      blob.animate([{ background: 'var(--miss)' }, {}], 350);
+      blob.animate([{ background: 'var(--miss)' }, {}], { duration: 350, pseudoElement: '::before' });
       status();
       if (health <= 0) end();
     }

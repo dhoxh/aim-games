@@ -1,4 +1,4 @@
-import { rand, pick, clamp, ball, pointIn, distance } from '../util.js';
+import { rand, pick, clamp, ball, pointIn, placeOf, distance } from '../util.js';
 import { RUSH_SETTINGS, rushScore, rushHow, rush } from '../rush.js';
 
 export default {
@@ -19,8 +19,9 @@ export default {
 
   play(ctx) {
     const { s, board } = ctx;
-    const targets = Array.from({ length: s.count }, () => ball(s.size));
-    const limits = () => [Math.max(0, board.clientWidth - s.size) / 2 * s.spread / 100, Math.max(0, board.clientHeight - s.size) / 2 * s.spread / 100];
+    const targets = Array.from({ length: s.count }, () => ball(s.size, s.size, true));
+    const reach = span => Math.max(0, span - s.size) / 2 * s.spread / 100;
+    const limits = () => [reach(placeOf(board).width), reach(placeOf(board).height)];
 
     // px and py are measured from the center of the board.
     function spawn(t) {
@@ -62,7 +63,7 @@ export default {
       if (Math.abs(t.px) > limitX) { t.px = clamp(t.px, -limitX, limitX); t.heading = Math.PI - t.heading; t.bend = -t.bend; }
     }
 
-    const draw = t => t.move(board.clientWidth / 2 + t.px, board.clientHeight / 2 + t.py);
+    const draw = t => t.move(placeOf(board).width / 2 + t.px, placeOf(board).height / 2 + t.py);
     board.append(...targets);
     targets.forEach(t => { spawn(t); draw(t); });
 
