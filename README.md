@@ -1,38 +1,50 @@
 # Aim Games
 
-Quick aim and reaction warm-ups in the browser. Plain HTML, CSS and JavaScript: no build step, no dependencies.
+**Aiming games for everyone.** Free, quick to open, and easy to add to.
 
-**Play:** https://dhoxh.github.io/aim-games/
+**Play now:** https://dhoxh.github.io/aim-games/
 
-## Aimle, the daily game
+The goal is to share aiming games with everyone: nothing to install, no account, no ads, and every game adjustable to how you play. Anyone can make one too. [CONTRIBUTING.md](CONTRIBUTING.md) shows how.
 
-Five challenges a day, about two minutes: flick, click, float, track and defend. The scenarios are built from the date, so everyone gets the same ones, and they change at midnight in your time zone. Your first run counts, up to 500 points. Each challenge earns a rank, from Bronze to Diamond, and **Share** turns the day into a line of emoji. After that you can replay it for practice.
+## What's here
 
-There is no server. Scores and streaks live in your browser.
+**Aimle** is the daily game: five challenges, about two minutes. The scenarios are built from the date, so everyone gets the same ones, and they change at midnight in your time zone. Your first run counts, up to 500 points. Each challenge earns a rank, from Bronze to Diamond, and **Share** turns the day into a line of emoji.
 
-## Catalog
+The **catalog** has everything else:
 
-| Skill | Entries |
+| Skill | Games |
 | --- | --- |
-| Reaction | **Reaction:** click when the screen turns yellow. **Flick:** snap to a ball and click it. |
+| Reaction | **Reaction**, **Flick** |
+| Moving targets | **Float**, **Defend** |
+| Numbers | **Schulte**, **Schulte Frenzy**, **Schulte Blind** |
 | Clicking | **Tiny Targets**, **Tile Frenzy**, **Ballsheet**, **Ballsheet Wall**, **Don't Tap**, **Patterns** |
-| Moving | **Float:** targets drift, hop or zigzag while you click them. **Defend:** stop attackers before they reach the blob. |
-| Tracking | Keep the crosshair on a pill: **Smooth**, **Jump**, **Flick Track**, **Rhythmic**, **Sporadic**, **Mixed**, **Eyes Only** |
-| Numbers | **Schulte**, **Schulte Frenzy** (three numbers at a time), **Schulte Blind** |
+| Tracking | **Smooth**, **Jump**, **Flick Track**, **Rhythmic**, **Sporadic**, **Mixed**, **Eyes Only** |
 
-Every entry has its own link, such as https://dhoxh.github.io/aim-games/#tiny.
+Every game has its own link to share, such as https://dhoxh.github.io/aim-games/#tiny.
 
-## Controls
+**Controls:** `Space` start, continue or restart · `R` restart · `Esc` customize · `H` catalog
 
-`Space` start, continue or restart · `R` restart · `Esc` customize · `H` catalog · `1`–`9` open one of the first nine entries
+**Customize** changes a game's rules, plus the look, crosshair and sound for the whole site. Personal bests are kept separately for each set of rules. There is no server: scores and settings stay in your browser.
 
-## Customizing
+## Make a game
 
-Open **Customize**. Each game has its own rules. **Look & crosshair** applies everywhere: background, board and target colors, target opacity, sound, the FPS counter, and the crosshair (ball, dot, ring, two pluses or the normal arrow, with adjustable size, color, outline and opacity). Any game can also use its own crosshair; Tiny Targets starts with the plus.
+You can help at any size:
 
-Everything is saved in your browser. Personal bests are kept separately for each set of rules, so changing the ball size starts a new record, while changing a color does not.
+- **Have an idea?** [Open an issue](https://github.com/dhoxh/aim-games/issues) and describe it. No code needed.
+- **Tune a scenario.** An Aimle scenario is a few numbers on one line.
+- **Build a game.** A small one is about 30 lines of JavaScript. The page already handles the start card, settings, crosshair, sound, results and records.
 
-## Running locally
+The full guide, with a complete example, is in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Where this is going
+
+The website is the first step. The plan is a standalone app written in Rust, with thousands of scenarios.
+
+That app hasn't been started yet. Until then, this site is the place to try ideas quickly and find out which games are worth keeping.
+
+## Run it locally
+
+The site is plain HTML, CSS and JavaScript, with no build step and no dependencies.
 
 ```bash
 python3 -m http.server
@@ -40,19 +52,9 @@ python3 -m http.server
 
 Then open http://localhost:8000. Opening `index.html` directly won't work, because browsers block JavaScript modules on `file://` pages.
 
-## Adding a game
-
-1. Create `js/games/yourgame.js`. It exports a name, a list of settings and a `play` function; the page provides the settings panel, crosshair, timers, sounds, results and records. `js/games/tiny.js` is a short example.
-2. Add it to `js/catalog.js`: once in the list of games, and once per catalog entry. An entry can preset a mode.
-3. To use it in Aimle, add scenarios for it in `js/games/aimle.js`.
-
-## Publishing a change
-
-Run `./stamp.sh` before you commit a change to a script or the stylesheet. It tags every file with a new version, so nobody's browser mixes old cached files with new ones. New script files also need a line in the import map in `index.html`.
-
 ## Credits
 
-The typeface is [Jost](https://github.com/indestructible-type/Jost), under the SIL Open Font License (`fonts/LICENSE`).
+The code is under the [MIT License](LICENSE). The typeface is [Jost](https://github.com/indestructible-type/Jost), under the SIL Open Font License (`fonts/LICENSE`).
 
 Ballsheet, Don't Tap and Schulte are written from scratch, based on the rules of these games:
 
