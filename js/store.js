@@ -26,7 +26,15 @@ if (!data.version) {
   refile('ballsheet', cat => cursor(cat, !cat.includes('hit=center')));
   refile('tracking', cat => cursor(cat, cat.includes('hit=edge')));
 }
-data.version = 2;
+// Version 3 made the tracking target a 44 px wide pill instead of a 70 px ball.
+if (!(data.version >= 3) && data.records.tracking) {
+  data.records.tracking = Object.fromEntries(Object.entries(data.records.tracking).map(([cat, list]) => {
+    const rules = cat.split('&').filter(Boolean), size = rules.find(r => r.startsWith('size=')) ?? 'size=70', cursor = rules.find(r => r.startsWith('cursor='));
+    const rest = rules.filter(r => r !== size && r !== cursor);
+    return [[...rest, 'shape=ball', ...(size === 'size=44' ? [] : [size]), ...(cursor ? [cursor] : [])].join('&'), list];
+  }));
+}
+data.version = 3;
 
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage blocked: play without saving */ }
@@ -57,6 +65,15 @@ export function category(schema, s) {
     .map(i => `${i.key}=${s[i.key]}`)
     .join('&');
 }
+
+// Aimle: { day number: [score, ...] }, one score per finished challenge.
+export const getDaily = () => data.daily ?? {};
+export function saveDaily(day, scores) {
+  (data.daily ??= {})[day] = scores;
+  save();
+}
+
+export const getDefaults = schema => Object.fromEntries(schema.filter(i => i.key).map(i => [i.key, i.def]));
 
 export const getRecords = (id, cat) => data.records[id]?.[cat] ?? [];
 

@@ -1,5 +1,18 @@
-export const rand = (min, max) => min + Math.random() * (max - min);
-export const pick = list => list[Math.floor(Math.random() * list.length)];
+// Every game draws its random numbers here, so Aimle can seed them and give everyone the same challenge.
+let random = Math.random;
+export function seedRandom(seed) {
+  if (seed === undefined) { random = Math.random; return; }
+  let a = Math.imul(seed + 1, 0x9e3779b1); // mulberry32
+  random = () => {
+    a = a + 0x6d2b79f5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+export const rand = (min, max) => min + random() * (max - min);
+export const pick = list => list[Math.floor(random() * list.length)];
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 export const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 
@@ -10,7 +23,7 @@ export function median(list) {
 
 export function shuffle(list) {
   for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [list[i], list[j]] = [list[j], list[i]];
   }
   return list;
@@ -36,14 +49,16 @@ export function svg(tag, attrs = {}, ...kids) {
   return node;
 }
 
-// A round target centered on (x, y) of its parent.
-export function ball(size) {
+// A target centered on (x, y) of its parent: a ball, or a pill if it is taller than it is wide.
+export function ball(size, height = size) {
   const node = el('div', { className: 'ball' });
-  node.style.width = node.style.height = `${size}px`;
+  node.style.width = `${size}px`;
+  node.style.height = `${height}px`;
+  node.core = (height - size) / 2; // half the straight part of a pill
   node.move = (x, y) => {
     node.x = x;
     node.y = y;
-    node.style.transform = `translate(${x - size / 2}px, ${y - size / 2}px)`;
+    node.style.transform = `translate(${x - size / 2}px, ${y - height / 2}px)`;
   };
   return node;
 }
@@ -54,6 +69,8 @@ export function pointIn(e, node) {
   return { x: e.clientX - box.left - node.clientLeft, y: e.clientY - box.top - node.clientTop };
 }
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// Distance to the middle line of a ball or pill: it is hit when this is within half its width.
+export const distanceTo = (p, node) => Math.hypot(p.x - node.x, Math.max(0, Math.abs(p.y - node.y) - node.core));
 
 export const HIT_WITH = {
   key: 'hit', label: 'Counts as touching', type: 'select',

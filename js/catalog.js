@@ -6,10 +6,13 @@ import ballsheet from './games/ballsheet.js';
 import wall from './games/wall.js';
 import donttap from './games/donttap.js';
 import tracking from './games/tracking.js';
+import float from './games/float.js';
+import defend from './games/defend.js';
+import aimle from './games/aimle.js';
 import schulte from './games/schulte.js';
 
 // Every game can have its own crosshair instead of the shared one.
-for (const game of [reaction, tiny, tiles, ballsheet, wall, donttap, tracking, schulte]) {
+for (const game of [aimle, reaction, tiny, tiles, ballsheet, wall, donttap, float, defend, tracking, schulte]) {
   game.settings.push('Crosshair', {
     key: 'crosshair', label: 'In this game', type: 'select', def: game.crosshair ?? 'shared', look: true,
     options: [['shared', 'Same as everywhere'], ...CROSSHAIRS.map(c => [c.id, c.name])],
@@ -19,6 +22,7 @@ for (const game of [reaction, tiny, tiles, ballsheet, wall, donttap, tracking, s
 /* Pictures: t target, c cursor, b board, g grid lines, l path, n numbers, h hit */
 const cursor = (x, y, r = 4.5) => `<circle class="c" cx="${x}" cy="${y}" r="${r}"/>`;
 const dots = (r, ...spots) => `<g class="t">${spots.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`;
+const pill = (x, y, w = 14, h = 34) => `<rect class="t" x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${w / 2}"/>`;
 const board = (n, inside = '') => {
   const lines = Array.from({ length: n - 1 }, (_, i) => 20 + 60 / n * (i + 1)).map(p => `M${p} 20v60M20 ${p}h60`).join('');
   return `<rect class="b" x="20" y="20" width="60" height="60"/>${inside}<path class="g" d="M20 20h60v60H20z${lines}"/>`;
@@ -28,6 +32,8 @@ const path = d => `<path class="l" d="${d}"/>`;
 
 // `set` picks the mode. An entry's page is #slug.
 const entry = (slug, game, name, hint, picture, set = {}) => ({ slug, game, name, hint, picture, set });
+
+export const DAILY = entry('aimle', aimle, 'Aimle', 'Five new challenges every day', '');
 
 export const CATALOG = [
   ['Reaction', [
@@ -42,11 +48,18 @@ export const CATALOG = [
     entry('donttap', donttap, "Don't Tap", 'Only the dark tiles', board(4, '<path class="t" d="M35 20h15v15H35zM65 35h15v15H65zM20 65h15v15H20z"/>') + cursor(42.5, 27.5), { mode: 'frenzy' }),
     entry('patterns', donttap, 'Patterns', 'Clear each pattern', board(4, '<path class="t" d="M35 35h30v30H35z"/>') + cursor(42.5, 42.5), { mode: 'patterns' }),
   ]],
+  ['Moving', [
+    entry('float', float, 'Float', 'Moving targets, Pasu style', path('M4 66C16 44 28 42 36 52M96 34C84 20 72 22 66 32') + dots(9, [40, 56], [62, 36], [88, 74], [14, 24]) + cursor(62, 36)),
+    entry('defend', defend, 'Defend', 'Keep them off the blob', '<circle class="blob" cx="50" cy="50" r="15"/><circle cx="45" cy="47" r="2.2"/><circle cx="55" cy="47" r="2.2"/>' + dots(6, [6, 28], [96, 22], [88, 78], [20, 84]) + path('M14 32L30 40M88 26L70 38M81 73L68 64M25 79L36 66') + cursor(96, 22)),
+  ]],
   ['Tracking', [
-    entry('tracking', tracking, 'Tracking', 'It glides, then darts', path('M8 62C22 20 36 20 46 50L62 26 74 70 92 40') + dots(11, [46, 50]) + cursor(46, 50), { track: 'cursor', motion: 'mixed' }),
-    entry('rhythm', tracking, 'Rhythmic', 'Smooth, to a beat', path('M4 50C18 14 32 14 50 50S82 86 96 50') + dots(11, [50, 50]) + cursor(50, 50), { track: 'cursor', motion: 'rhythm' }),
-    entry('sporadic', tracking, 'Sporadic', 'Sudden changes', path('M6 70L24 28 40 62 58 34 70 74 94 30') + dots(11, [58, 38]) + cursor(58, 38), { track: 'cursor', motion: 'sporadic' }),
-    entry('eyes', tracking, 'Eyes Only', 'Follow without the cursor', path('M4 50C18 14 32 14 50 50S82 86 96 50') + dots(11, [50, 50]), { track: 'eyes' }),
+    entry('smooth', tracking, 'Smooth', 'Long, gentle curves', path('M4 62C18 20 34 20 50 50S82 76 96 40') + pill(50, 50) + cursor(50, 50), { track: 'cursor', motion: 'smooth' }),
+    entry('jump', tracking, 'Jump', 'It runs and jumps', path('M2 80h20C30 24 46 24 54 80h44') + pill(38, 40) + cursor(38, 40), { track: 'cursor', motion: 'jump' }),
+    entry('flick-track', tracking, 'Flick Track', 'It snaps, you follow', path('M18 66L68 38') + '<g opacity=".25">' + pill(16, 66) + '</g>' + pill(76, 36) + cursor(76, 36), { track: 'cursor', motion: 'flick' }),
+    entry('rhythm', tracking, 'Rhythmic', 'Swings to a beat', path('M4 50C18 14 32 14 50 50S82 86 96 50') + pill(50, 50) + cursor(50, 50), { track: 'cursor', motion: 'rhythm' }),
+    entry('sporadic', tracking, 'Sporadic', 'Sudden changes', path('M6 70L24 28 40 62 58 40 70 74 94 30') + pill(58, 44) + cursor(58, 44), { track: 'cursor', motion: 'sporadic' }),
+    entry('tracking', tracking, 'Mixed', 'It glides, then darts', path('M8 62C22 20 36 20 46 50L62 26 74 70 92 40') + pill(46, 50) + cursor(46, 50), { track: 'cursor', motion: 'mixed' }),
+    entry('eyes', tracking, 'Eyes Only', 'Follow without the cursor', path('M4 50C18 14 32 14 50 50S82 86 96 50') + pill(50, 50), { track: 'eyes' }),
   ]],
   ['Numbers', [
     entry('schulte', schulte, 'Schulte', 'Find them in order', board(3, numbers(7, 2, 5, 4, 9, 1, 8, 3, 6)) + cursor(78, 57), { mode: 'classic' }),
@@ -55,4 +68,4 @@ export const CATALOG = [
   ]],
 ];
 
-export const ENTRIES = CATALOG.flatMap(([, entries]) => entries);
+export const ENTRIES = [DAILY, ...CATALOG.flatMap(([, entries]) => entries)];

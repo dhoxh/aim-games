@@ -94,6 +94,7 @@ export default {
       ctx.finish({
         value: title || !times.length ? null : mean(times),
         title: title ?? (times.length ? undefined : 'No hits'),
+        share: times.length / s.balls,
         label: `Average ${flicking ? 'flick' : 'reaction'}`,
         rows: [
           ...(times.length ? [['Median', fmtMs(median(times))], ['Fastest', fmtMs(Math.min(...times))], ['Slowest', fmtMs(Math.max(...times))]] : []),

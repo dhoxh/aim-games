@@ -4,13 +4,20 @@ Quick aim and reaction warm-ups in the browser. Plain HTML, CSS and JavaScript: 
 
 **Play:** https://dhoxh.github.io/aim-games/
 
+## Aimle, the daily game
+
+Five challenges a day, about two minutes: flick, click, float, track and defend. The scenarios are built from the date, so everyone gets the same ones, and they change at midnight in your time zone. Your first run counts, up to 500 points, and you can copy the result to share. After that you can replay it for practice.
+
+There is no server. Scores and streaks live in your browser.
+
 ## Catalog
 
 | Skill | Entries |
 | --- | --- |
 | Reaction | **Reaction:** click when the screen turns yellow. **Flick:** snap to a ball and click it. |
 | Clicking | **Tiny Targets**, **Tile Frenzy**, **Ballsheet**, **Ballsheet Wall**, **Don't Tap**, **Patterns** |
-| Tracking | **Tracking** (mixed), **Rhythmic**, **Sporadic**, **Eyes Only** |
+| Moving | **Float:** targets drift, hop or zigzag while you click them. **Defend:** stop attackers before they reach the blob. |
+| Tracking | Keep the crosshair on a pill: **Smooth**, **Jump**, **Flick Track**, **Rhythmic**, **Sporadic**, **Mixed**, **Eyes Only** |
 | Numbers | **Schulte**, **Schulte Frenzy** (three numbers at a time), **Schulte Blind** |
 
 Every entry has its own link, such as https://dhoxh.github.io/aim-games/#tiny.
@@ -37,6 +44,7 @@ Then open http://localhost:8000. Opening `index.html` directly won't work, becau
 
 1. Create `js/games/yourgame.js`. It exports a name, a list of settings and a `play` function; the page provides the settings panel, crosshair, timers, sounds, results and records. `js/games/tiny.js` is a short example.
 2. Add it to `js/catalog.js`: once in the list of games, and once per catalog entry. An entry can preset a mode.
+3. To use it in Aimle, add scenarios for it in `js/games/aimle.js`.
 
 ## Credits
 

@@ -1,7 +1,8 @@
 import * as store from './store.js';
 import { el, svg } from './util.js';
 import { resultsCard } from './results.js';
-import { CATALOG, ENTRIES } from './catalog.js';
+import { CATALOG, DAILY, ENTRIES } from './catalog.js';
+import * as aimle from './games/aimle.js';
 import { CROSSHAIRS, CROSSHAIR_SETTINGS, crosshairImage, cursorCss, cursorRadius } from './cursor.js';
 
 const GLOBAL = [
@@ -81,6 +82,11 @@ function setHud(values) {
   }
 }
 
+function clearHud() {
+  hud.replaceChildren();
+  hudCells.clear();
+}
+
 // A game's settings (plus an entry's mode), how it scores, and the best result under those rules.
 function rules(g, mode = {}) {
   const s = { ...store.getSettings(g.id, g.settings), ...mode };
@@ -100,18 +106,32 @@ function restart(go = false) {
 }
 
 function play(go) {
-  const abort = new AbortController(), { signal } = abort;
+  if (!game.score) { launch(game, store.getSettings(game.id, game.settings), 0); return; } // Aimle keeps its own scores
   const { s, lower, format, cat, radius, best } = rules(game);
+  launch(game, s, radius, ({ value = null, title, ...result }) => {
+    const record = value === null ? { list: store.getRecords(game.id, cat), rank: -1 } : store.addRecord(game.id, cat, value, lower);
+    if (record.list.length) setHud({ Best: format(record.list[0].value) });
+    board.replaceChildren(resultsCard({ ...result, title: title ?? format(value), format, ...record, custom: cat !== '', again: () => restart(true) }));
+  });
+  setHud({ Best: best ?? '–' });
+  if (go) run.begin?.();
+}
 
+// Puts a game on the board. onFinish gets its result: { value, label, title, rows, series, extra, share },
+// where value is the score, or null for a failed run (then title says why).
+function launch(g, s, radius, onFinish, parent) {
+  const abort = new AbortController(), { signal } = abort;
+  parent?.addEventListener('abort', () => abort.abort());
+  // Aimle's challenges share one arena size, so big and small windows play the same.
+  board.classList.toggle('boxed', !!parent);
   signal.addEventListener('abort', () => document.body.classList.remove('lit'));
 
   board.replaceChildren();
   note.replaceChildren();
-  hud.replaceChildren();
-  hudCells.clear();
+  clearHud();
 
   const ctx = {
-    s, stage, board, cursorRadius: radius, sound,
+    s, stage, board, cursorRadius: radius, sound, restart,
     hud: setHud,
     note: (...content) => note.replaceChildren(...content),
     on: (target, type, fn) => target.addEventListener(type, fn, { signal }),
@@ -130,30 +150,41 @@ function play(go) {
     },
     // What Space does during a mid-run pause, instead of restarting.
     setNext(fn) { run.next = fn; },
-    // value: the score to record, or null for a failed run (then `title` says why).
-    finish({ value = null, label, title, rows, series, extra }) {
+    finish(result) {
       if (signal.aborted) return;
       abort.abort();
-      const record = value === null ? { list: store.getRecords(game.id, cat), rank: -1 } : store.addRecord(game.id, cat, value, lower);
       note.replaceChildren();
-      if (record.list.length) setHud({ Best: format(record.list[0].value) });
-      board.replaceChildren(resultsCard({
-        title: title ?? format(value), label, rows, series, extra, format, ...record,
-        custom: cat !== '', again: () => restart(true),
-      }));
+      if (parent) { board.classList.remove('boxed'); clearHud(); }
+      onFinish(result);
+    },
+    // Runs another game inside this one. Returns what it wrote in the note.
+    play(child, settings, done) {
+      launch(child, { ...store.getDefaults(child.settings), ...settings }, 0, done, signal);
+      return [...note.childNodes];
     },
   };
-  // game.play returns { begin } if it waits for a click to start.
+  // game.play returns { begin } if it waits for a click to start, { locked } if Space must not restart it,
+  // and { stop } if it has something to undo when the player leaves.
+  if (parent) { g.play(ctx); return; }
   run = { abort };
-  Object.assign(run, game.play(ctx));
-  setHud({ Best: best ?? '–' });
-  if (go) run.begin?.();
+  Object.assign(run, g.play(ctx));
+  signal.addEventListener('abort', () => run.stop?.());
 }
 
 /* ---------- catalog and pages ---------- */
 
+function dailyStrip() {
+  const { day, scores, streak } = aimle.status(), done = scores.length === 5;
+  return el('section', { className: 'today' }, el('h2', { textContent: 'Daily' }),
+    el('a', { href: `#${DAILY.slug}` },
+      el('strong', { textContent: `Aimle #${day}` }),
+      el('span', { textContent: DAILY.hint }),
+      aimle.squares(scores),
+      el('b', { textContent: done ? `${DAILY.game.total(scores)} / 500${streak > 1 ? `, ${streak} days in a row` : ''}` : scores.length ? 'Continue' : 'Play' })));
+}
+
 function drawCatalog() {
-  home.replaceChildren(...CATALOG.map(([title, entries]) => el('section', {},
+  home.replaceChildren(dailyStrip(), ...CATALOG.map(([title, entries]) => el('section', {},
     el('h2', { textContent: title }),
     el('ul', {}, ...entries.map(({ slug, game: g, name, hint, picture, set }) => {
       const image = svg('svg', { viewBox: '-39 0 178 100', 'aria-hidden': true });
@@ -258,7 +289,9 @@ function drawPanel() {
   };
   const foot = el('div', { className: 'foot' },
     el('button', { textContent: 'Reset to defaults', onclick: () => { store.resetSettings(id); changed(); drawPanel(); } }));
-  if (isGame) {
+  if (isGame && !game.score) {
+    foot.append(el('p', { textContent: 'Everyone plays the same rules, so only the look and the crosshair can change.' }));
+  } else if (isGame) {
     foot.append(
       el('button', {
         textContent: 'Clear records',
@@ -326,7 +359,7 @@ addEventListener('keydown', e => {
   if (e.target.closest?.('input, select, button, summary')) return;
   if (game && (e.code === 'Space' || e.key === 'r')) {
     e.preventDefault();
-    if (e.code === 'Space' && run.next && !run.abort.signal.aborted) run.next(); else restart(true);
+    if (e.code === 'Space' && run.next && !run.abort.signal.aborted) run.next(); else if (!run.locked) restart(true);
   } else if (ENTRIES[e.key - 1]) {
     location.hash = ENTRIES[e.key - 1].slug;
   } else if (e.key === 'h') {
