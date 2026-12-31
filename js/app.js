@@ -4,10 +4,12 @@ import { resultsCard } from './results.js';
 import reaction from './games/reaction.js';
 import tracking from './games/tracking.js';
 import ballsheet from './games/ballsheet.js';
+import wall from './games/wall.js';
 import donttap from './games/donttap.js';
+import tiles from './games/tiles.js';
 import schulte from './games/schulte.js';
 
-const GAMES = [reaction, tracking, ballsheet, donttap, schulte];
+const GAMES = [reaction, tracking, ballsheet, wall, donttap, tiles, schulte];
 
 const GLOBAL = [
   'Look',
@@ -19,7 +21,7 @@ const GLOBAL = [
   { key: 'miss', label: 'Miss color', type: 'color', def: '#d92d20' },
   'Cursor',
   { key: 'shape', label: 'Shape', type: 'select', def: 'ball', options: [['ball', 'Ball'], ['ring', 'Ring'], ['system', 'System arrow']] },
-  { key: 'size', label: 'Size', type: 'range', min: 4, max: 128, step: 2, unit: 'px', def: 24, when: s => s.shape !== 'system' },
+  { key: 'size', label: 'Size', type: 'range', min: 4, max: 128, step: 2, unit: 'px', def: 18, when: s => s.shape !== 'system' },
   { key: 'color', label: 'Color', type: 'color', def: '#ff0000', when: s => s.shape !== 'system' },
   { key: 'opacity', label: 'Opacity', type: 'range', min: 10, max: 100, step: 5, unit: '%', def: 100, when: s => s.shape !== 'system' },
   { key: 'outline', label: 'Outline', type: 'range', min: 0, max: 12, step: 1, unit: 'px', def: 0, when: s => s.shape !== 'system' },
@@ -32,8 +34,10 @@ const GLOBAL = [
   { key: 'missSound', label: 'Sound on a miss', type: 'toggle', def: true },
 ];
 
+const CURSOR_SIZE = GLOBAL.find(i => i.key === 'size').def;
+
 const $ = id => document.getElementById(id);
-const home = $('home'), stage = $('stage'), hud = $('hud'), board = $('board'), note = $('note'), panel = $('panel');
+const home = $('home'), stage = $('stage'), quick = $('quick'), hud = $('hud'), board = $('board'), note = $('note'), panel = $('panel');
 
 let game, run, global, panelTab = 'game';
 
@@ -103,7 +107,7 @@ function rules(g) {
   const s = store.getSettings(g.id, g.settings);
   const { lower, format } = g.score(s);
   const cursorSize = global.shape === 'system' ? 0 : global.size;
-  const cat = store.category(g.settings, s) + (g.usesCursorSize?.(s) && cursorSize !== 24 ? `&cursor=${cursorSize}` : '');
+  const cat = store.category(g.settings, s) + (g.usesCursorSize?.(s) && cursorSize !== CURSOR_SIZE ? `&cursor=${cursorSize}` : '');
   const [record] = store.getRecords(g.id, cat);
   return { s, lower, format, cat, best: record ? format(record.value) : '–' };
 }
@@ -116,13 +120,15 @@ function restart(go = false) {
   const cursorRadius = global.shape === 'system' ? 0 : global.size / 2;
   const { s, lower, format, cat, best } = rules(game);
 
+  signal.addEventListener('abort', () => document.body.classList.remove('lit'));
+
   board.replaceChildren();
   note.replaceChildren();
   hud.replaceChildren();
   hudCells.clear();
 
   const ctx = {
-    s, board, cursorRadius, sound,
+    s, stage, board, cursorRadius, sound,
     hud: setHud,
     note: (...content) => note.replaceChildren(...content),
     on: (target, type, fn) => target.addEventListener(type, fn, { signal }),
@@ -134,6 +140,11 @@ function restart(go = false) {
     raf: fn => requestAnimationFrame(t => signal.aborted || fn(t)),
     // Calls fn every frame until the run ends.
     loop(fn) { ctx.raf(t => { fn(t); ctx.loop(fn); }); },
+    // Turns the whole page one color.
+    lightUp(on, color) {
+      document.body.style.setProperty('--lit', color);
+      document.body.classList.toggle('lit', on);
+    },
     // What Space does during a mid-run pause, instead of restarting.
     setNext(fn) { run.next = fn; },
     // value: the score to record, or null for a failed run (then `title` says why).
@@ -179,6 +190,7 @@ function route() {
   }
   panelTab = game ? 'game' : 'global';
   drawPanel();
+  drawQuick();
   restart();
 }
 
@@ -213,10 +225,16 @@ function drawPanel() {
   const showRelevant = () => {
     const s = store.getSettings(id, schema);
     for (const [item, row] of rows) row.hidden = !!item.when && !item.when(s);
+    // Hide a section title when nothing under it applies.
+    let title;
+    for (const node of body) {
+      if (node.matches('h2')) { title = node; title.hidden = true; } else if (!node.hidden) title.hidden = false;
+    }
   };
   const changed = () => {
     applyGlobal();
     showRelevant();
+    drawQuick();
     restart();
   };
 
@@ -251,6 +269,33 @@ function drawPanel() {
     el('div', { className: 'segment' }, ...(game ? [tab('game', game.name)] : []), tab('global', 'Look & cursor')),
     el('div', { className: 'rows' }, ...body, foot));
   showRelevant();
+}
+
+// Settings marked `quick` also sit on the game screen: modes as buttons, ranges as a slider.
+function drawQuick() {
+  if (!game) return;
+  const s = store.getSettings(game.id, game.settings);
+  const change = (key, value) => {
+    store.setSetting(game.id, key, value);
+    if (panelTab === 'game') drawPanel();
+    restart();
+  };
+  quick.replaceChildren(...game.settings.filter(i => i.quick).map(item => {
+    if (item.type === 'range') {
+      const readout = el('b', { textContent: `${s[item.key]}${item.unit}` });
+      const input = el('input', { type: 'range', min: item.min, max: item.max, step: item.step, value: s[item.key] });
+      input.oninput = () => { readout.textContent = `${input.value}${item.unit}`; change(item.key, +input.value); };
+      return el('label', {}, item.label, input, readout);
+    }
+    const group = el('div', { className: 'segment' }, ...item.options.map(([value, label]) => {
+      const b = el('button', { textContent: label, onclick: () => { change(item.key, value); drawQuick(); } });
+      b.setAttribute('aria-pressed', s[item.key] === value);
+      return b;
+    }));
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', item.label);
+    return group;
+  }));
 }
 
 function togglePanel(open = panel.hidden) {

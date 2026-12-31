@@ -12,7 +12,7 @@ export default {
 
   settings: [
     'Run',
-    { key: 'mode', label: 'Mode', type: 'select', def: 'frenzy', options: [['frenzy', 'Frenzy (beat the clock)'], ['patterns', 'Patterns (clear them all)']] },
+    { key: 'mode', label: 'Mode', type: 'select', def: 'frenzy', quick: true, options: [['frenzy', 'Frenzy'], ['patterns', 'Patterns']] },
     { key: 'time', label: 'Time', type: 'range', min: 5, max: 300, step: 5, unit: 's', def: 30, when: frenzy },
     { key: 'tiles', label: 'Dark tiles', type: 'range', min: 1, max: 20, step: 1, def: 3, when: frenzy },
     { key: 'count', label: 'Patterns', type: 'range', min: 1, max: 200, step: 1, def: 15, when: patterns },
@@ -23,7 +23,7 @@ export default {
     { key: 'comboGain', label: 'Bonus gained per tap', type: 'range', min: 1, max: 50, step: 1, unit: '%', def: 8, when: s => frenzy(s) && s.combo },
     { key: 'comboDrain', label: 'Bonus lost per second', type: 'range', min: 0, max: 100, step: 1, unit: '%', def: 30, when: s => frenzy(s) && s.combo },
     'Board',
-    { key: 'size', label: 'Size', type: 'range', min: 100, max: 1600, step: 10, unit: 'px', def: 500, look: true },
+    { key: 'zoom', label: 'Zoom', type: 'range', min: 10, max: 100, step: 2, unit: '%', def: 80, look: true, quick: true },
     { key: 'gap', label: 'Gap', type: 'range', min: 0, max: 30, step: 1, unit: 'px', def: 0, look: true },
     { key: 'round', label: 'Roundness', type: 'range', min: 0, max: 50, step: 1, unit: '%', def: 0, look: true },
   ],
@@ -31,7 +31,7 @@ export default {
   play({ s, board, ...ctx }) {
     const cells = Array.from({ length: s.grid ** 2 }, () => el('div', { className: 'cell' }));
     const grid = el('div', { className: 'grid' }, ...cells);
-    for (const [name, value] of [['size', `${s.size}px`], ['n', s.grid], ['gap', `${s.gap}px`], ['round', `${s.round}%`]]) grid.style.setProperty(`--${name}`, value);
+    for (const [name, value] of [['size', `calc(min(100cqw - 8px, 100cqh - 2px) * ${s.zoom / 100})`], ['n', s.grid], ['gap', `${s.gap}px`], ['round', `${s.round}%`]]) grid.style.setProperty(`--${name}`, value);
     board.append(grid);
 
     const timed = frenzy(s), taps = [];

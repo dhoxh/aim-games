@@ -38,6 +38,7 @@ function mathSymbols(n) {
 
 const moves = s => s.turn || s.spin || s.tableSpin !== 'off';
 const several = s => s.groups > 1;
+const frenzy = s => s.mode === 'frenzy', blind = s => s.mode === 'blind';
 
 export default {
   id: 'schulte',
@@ -48,6 +49,11 @@ export default {
   score: () => ({ lower: true, format: fmtTime }),
 
   settings: [
+    'Mode',
+    { key: 'mode', label: 'Mode', type: 'select', def: 'classic', quick: true, options: [['classic', 'Classic'], ['frenzy', 'Frenzy'], ['blind', 'Blind']] },
+    { key: 'visible', label: 'Numbers at a time', type: 'range', min: 1, max: 20, step: 1, def: 3, when: frenzy },
+    { key: 'hideNext', label: 'Highlight only, no number', type: 'toggle', def: false, when: s => frenzy(s) && s.visible === 1 },
+    { key: 'penalty', label: 'Wrong guess costs', type: 'range', min: 0, max: 60, step: 1, unit: 's', def: 10, when: blind },
     'Table',
     { key: 'grid', label: 'Grid', type: 'range', min: 2, max: 30, step: 1, def: 5 },
     { key: 'rounds', label: 'Rounds', type: 'range', min: 1, max: 100, step: 1, def: 1 },
@@ -62,10 +68,6 @@ export default {
     'Challenge',
     { key: 'input', label: 'Pick cells by', type: 'select', def: 'click', options: [['click', 'Clicking'], ['sides', 'Left or right click, by color'], ['hover', 'Hovering']] },
     { key: 'strict', label: 'A mistake ends the run', type: 'toggle', def: false },
-    { key: 'visible', label: 'Only show the next (0 = all)', type: 'range', min: 0, max: 20, step: 1, def: 0, when: s => !s.blind },
-    { key: 'hideNext', label: 'Highlight only, no number', type: 'toggle', def: false, when: s => !s.blind && s.visible === 1 },
-    { key: 'blind', label: 'Hide all after the first click', type: 'toggle', def: false },
-    { key: 'penalty', label: 'Wrong guess costs', type: 'range', min: 0, max: 60, step: 1, unit: 's', def: 10, when: s => s.blind },
     { key: 'flashlight', label: 'Flashlight', type: 'toggle', def: false },
     { key: 'beam', label: 'Flashlight reach', type: 'range', min: 5, max: 100, step: 1, unit: '%', def: 30, when: s => s.flashlight },
     { key: 'shuffle', label: 'Shuffle after every number', type: 'toggle', def: false },
@@ -126,9 +128,9 @@ export default {
     }
 
     function shown(cell) {
-      if (s.blind) return step === 0 || cell.revealed;
-      if (cell.at < step) return !s.clear && !s.visible;
-      return !s.visible || (cell.at < step + s.visible && !(s.visible === 1 && s.hideNext));
+      if (blind(s)) return step === 0 || cell.revealed;
+      if (!frenzy(s)) return cell.at >= step || !s.clear;
+      return cell.at >= step && cell.at < step + s.visible && !(s.visible === 1 && s.hideNext);
     }
 
     function paint() {
@@ -139,7 +141,7 @@ export default {
         text.style.setProperty('--fit', Math.min(1, 2.2 / cell.label.length));
         const done = cell.at < step;
         box.classList.toggle('done', done && s.trace);
-        box.classList.toggle('next', s.visible === 1 && !s.blind && cell.at === step);
+        box.classList.toggle('next', frenzy(s) && s.visible === 1 && cell.at === step);
         box.classList.toggle('left', s.input === 'sides' && !done && !cell.right);
         box.classList.toggle('right', s.input === 'sides' && !done && cell.right);
         // 6 and 9 look the same once they turn.
@@ -204,7 +206,7 @@ export default {
         ctx.sound('miss');
         if (s.flash) els[i].animate([{ background: 'var(--miss)' }, {}], 500);
         if (s.strict) return end(true);
-        if (s.blind && step > 0 && cell.at >= step && !cell.revealed) {
+        if (blind(s) && step > 0 && cell.at >= step && !cell.revealed) {
           cell.revealed = true;
           startedAt -= s.penalty * 1000;
           paint();

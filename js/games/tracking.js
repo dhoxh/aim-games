@@ -23,7 +23,7 @@ export default {
     { key: 'track', label: 'Track with', type: 'select', def: 'cursor', options: [['cursor', 'Cursor (scored)'], ['eyes', 'Eyes only']] },
     { ...HIT_WITH, def: 'center', when: s => s.track === 'cursor' },
     'Movement',
-    { key: 'motion', label: 'Style', type: 'select', def: 'mixed', options: [['mixed', 'Both, taking turns'], ['rhythm', 'Rhythmic'], ['sporadic', 'Sporadic']] },
+    { key: 'motion', label: 'Style', type: 'select', def: 'mixed', quick: true, options: [['mixed', 'Mixed'], ['rhythm', 'Rhythmic'], ['sporadic', 'Sporadic']] },
     { key: 'tempo', label: 'Rhythm tempo', type: 'range', min: 10, max: 240, step: 5, unit: 'bpm', def: 60, when: s => s.motion !== 'sporadic' },
     { key: 'path', label: 'Rhythm path', type: 'select', def: 'any', when: s => s.motion !== 'sporadic', options: [['any', 'Changes'], ['side', 'Side to side'], ['vertical', 'Up and down'], ['circle', 'Circle'], ['eight', 'Figure eight']] },
     { key: 'tick', label: 'Sound on the beat', type: 'toggle', def: false, look: true, when: s => s.motion !== 'sporadic' },

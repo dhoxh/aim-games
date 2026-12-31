@@ -2,6 +2,7 @@
 //
 // A settings schema is an array. A string starts a section; an object is a setting:
 //   { key, label, type: 'range' | 'select' | 'toggle' | 'color', def, ... }
+//   quick: true -> also shown on the game screen, not just in the panel
 //   look: true  -> cosmetic, so changing it keeps the same personal best
 //   when: s => bool -> only shown (and only counted) when it applies
 
@@ -12,6 +13,20 @@ function load() {
 }
 
 const data = { settings: {}, records: {}, ui: {}, ...load() };
+
+// Version 2 made Reaction's ball a separate Flick mode and the default cursor 18 px instead of 24.
+// File earlier bests under the rules they were set with, so they aren't compared with the new defaults.
+if (!data.version) {
+  const refile = (id, rename) => {
+    const old = data.records[id];
+    if (old) data.records[id] = Object.fromEntries(Object.entries(old).map(([cat, list]) => [rename(cat), list]));
+  };
+  const cursor = (cat, edge) => edge && !cat.includes('cursor=') ? `${cat}&cursor=24` : cat;
+  refile('reaction', cat => cursor(`mode=flick${cat && `&${cat}`}`.replace('&&', '&'), !/hit=center|target=anywhere/.test(cat)));
+  refile('ballsheet', cat => cursor(cat, !cat.includes('hit=center')));
+  refile('tracking', cat => cursor(cat, cat.includes('hit=edge')));
+}
+data.version = 2;
 
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage blocked: play without saving */ }
