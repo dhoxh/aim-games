@@ -3,8 +3,6 @@ import { rand, shuffle, mean, ball, pointIn, distance, fmtMs, fmtTime, HIT_WITH 
 export default {
   id: 'wall',
   name: 'Ballsheet Wall',
-  hint: 'Clear a whole wall of balls, fast.',
-  thumb: `<g class="t">${[[8, 22], [27, 14], [47, 24], [68, 16], [90, 25], [17, 43], [38, 47], [80, 46], [8, 66], [29, 70], [52, 67], [71, 72], [92, 64], [18, 88], [42, 88], [62, 89], [84, 87]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7"/>`).join('')}</g><circle class="c" cx="59" cy="46" r="5"/>`,
   usesCursorSize: s => s.hit === 'edge',
   score: () => ({ lower: true, format: fmtTime }),
 
@@ -43,7 +41,7 @@ export default {
     const times = [];
     let started, last, misses = 0, clock = 0;
     const total = () => clock + misses * s.penalty * 1000;
-    const status = () => ctx.hud({ Time: `${(total() / 1000).toFixed(1)} s`, Left: balls.length, ...(s.collect === 'click' && { Missed: misses }) });
+    const status = () => ctx.hud({ Time: `${(total() / 1000).toFixed(1)} s`, Left: balls.length });
     status();
     ctx.note(`${s.collect === 'click' ? 'Click' : 'Touch'} any ball to start`);
 

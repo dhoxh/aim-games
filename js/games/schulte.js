@@ -43,9 +43,7 @@ const frenzy = s => s.mode === 'frenzy', blind = s => s.mode === 'blind';
 export default {
   id: 'schulte',
   name: 'Schulte',
-  hint: 'Find the numbers in order.',
   credit: { name: 'Schulte Tables', by: 'qqwref and drafterleo', url: 'https://github.com/qqwref/schulte' },
-  thumb: '<rect class="b" x="18" y="18" width="64" height="64"/><path class="g" d="M18 18h64v64H18zM39.3 18v64M60.6 18v64M18 39.3h64M18 60.6h64"/><g class="n"><text x="28.7" y="29">7</text><text x="50" y="29">2</text><text x="71.3" y="29">5</text><text x="28.7" y="50">4</text><text x="50" y="50">9</text><text x="71.3" y="50">1</text><text x="28.7" y="71">8</text><text x="50" y="71">3</text><text x="71.3" y="71">6</text></g><circle class="c" cx="79" cy="57" r="5"/>',
   score: () => ({ lower: true, format: fmtTime }),
 
   settings: [

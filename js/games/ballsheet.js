@@ -3,9 +3,7 @@ import { rand, clamp, mean, ball, pointIn, distance, fmtMs, fmtTime, HIT_WITH } 
 export default {
   id: 'ballsheet',
   name: 'Ballsheet',
-  hint: 'Eat balls faster than your score drains.',
   credit: { name: 'BallSheet', by: 'dphdmn', url: 'https://github.com/helloimxtal/ballsheet' },
-  thumb: '<path class="l" d="M30 34L68 66" stroke-dasharray="2 5"/><circle class="t" cx="70" cy="68" r="13"/><circle class="c" cx="30" cy="34" r="7"/>',
   usesCursorSize: s => s.hit === 'edge',
   score: () => ({ lower: false, format: fmtTime }),
 
@@ -43,7 +41,7 @@ export default {
 
     function status(drain, rate) {
       ctx.hud({ Score: Math.max(0, Math.round(score)) });
-      if (s.stats) ctx.hud({ 'Drain/s': Math.round(drain), 'Eaten/s': Math.round(rate), Last: times.length ? fmtMs(times.at(-1)) : '–' });
+      if (s.stats) ctx.hud({ 'Drain/s': Math.round(drain), 'Eaten/s': Math.round(rate) });
     }
 
     function jump() {

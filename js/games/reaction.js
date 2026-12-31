@@ -5,8 +5,6 @@ const click = s => s.mode === 'click', flick = s => s.mode === 'flick';
 export default {
   id: 'reaction',
   name: 'Reaction',
-  hint: 'Click when the screen turns yellow, or flick to a ball.',
-  thumb: '<rect x="8" y="22" width="84" height="56" rx="6" fill="#ffd60a"/><circle class="c" cx="50" cy="50" r="5"/>',
   usesCursorSize: s => flick(s) && s.hit === 'edge',
   score: () => ({ lower: true, format: fmtMs }),
 
@@ -18,7 +16,7 @@ export default {
     { key: 'delayMax', label: 'Longest wait', type: 'range', min: 0, max: 10000, step: 50, unit: 'ms', def: 1800 },
     { key: 'vanish', label: 'Too late after (0 = never)', type: 'range', min: 0, max: 5000, step: 50, unit: 'ms', def: 0 },
     { key: 'strict', label: 'A mistake ends the run', type: 'toggle', def: false },
-    { key: 'showLast', label: 'Show each time', type: 'toggle', def: true, look: true },
+    { key: 'confirm', label: 'Wait for a click between rounds', type: 'toggle', def: true, look: true },
     'Screen',
     { key: 'goColor', label: 'Turns this color', type: 'color', def: '#ffd60a', look: true, when: click },
     'Ball',
@@ -30,18 +28,19 @@ export default {
 
   play({ s, board, stage, cursorRadius, ...ctx }) {
     const flicking = flick(s), waitText = flicking ? 'Wait for the ball' : 'Wait for the color';
-    const target = ball(s.size), message = el('p', { className: 'message' }), times = [];
+    const target = ball(s.size), message = el('div', { className: 'message' }), times = [];
     const reach = s.size / 2 + (s.hit === 'edge' ? cursorRadius : 0);
-    let state = 'ready', shownAt, timer, round = 0, wrong = 0, early = 0, late = 0;
+    let state = 'ready', shownAt, pausedAt, timer, round = 0, wrong = 0, early = 0, late = 0;
     let pointer = { x: -1e4, y: -1e4 };
 
-    board.append(flicking ? target : message);
+    if (flicking) board.append(target);
+    board.append(message);
     target.move(board.clientWidth / 2, board.clientHeight / 2);
-    const say = text => flicking ? ctx.note(text) : message.replaceChildren(text);
+    const say = (text, detail = '') => message.replaceChildren(el('strong', { textContent: text }), el('span', { textContent: detail }));
     const show = on => { if (flicking) target.hidden = !on; else ctx.lightUp(on, s.goColor); };
-    const status = () => ctx.hud({ Round: `${Math.min(round + 1, s.balls)}/${s.balls}`, ...(s.showLast && { Last: times.length ? fmtMs(times.at(-1)) : '–' }) });
+    const status = () => ctx.hud({ Round: `${Math.min(round + 1, s.balls)}/${s.balls}`, });
     status();
-    say('Click to start');
+    if (flicking) ctx.note('Click to start'); else say('Click to start');
 
     function place() {
       const w = board.clientWidth, h = board.clientHeight;
@@ -54,31 +53,40 @@ export default {
       }
     }
 
-    function wait(text = waitText) {
+    function wait() {
       state = 'waiting';
-      say(text);
+      ctx.setNext(null);
+      status();
+      // In Flick the words stay out of the way of the ball.
+      if (flicking) { say(''); ctx.note(waitText); } else say(waitText);
       show(false);
       clearTimeout(timer);
       timer = ctx.wait(rand(Math.min(s.delayMin, s.delayMax), Math.max(s.delayMin, s.delayMax)), () => {
         place();
         // Start the clock on the frame after the change is drawn, which is when it reaches the screen.
         ctx.raf(() => {
-          say(flicking ? '' : 'Click!');
+          if (flicking) ctx.note(''); else say('Click!');
           show(true);
           ctx.raf(t => {
             state = 'shown';
             shownAt = t;
-            if (s.vanish) timer = ctx.wait(s.vanish, () => { late++; ctx.sound('miss'); next('Too late'); });
+            if (s.vanish) timer = ctx.wait(s.vanish, () => { late++; ctx.sound('miss'); round++; settle('Too late'); });
           });
         });
       });
     }
 
-    function next(text) {
-      round++;
+    // Shows how the round went, then waits for a click (or carries on, if set to).
+    function settle(text) {
+      clearTimeout(timer);
       if (round === s.balls) return end();
-      status();
-      wait(text);
+      show(false);
+      if (!s.confirm) { wait(); return say(text); }
+      state = 'paused';
+      pausedAt = performance.now();
+      ctx.note('');
+      say(text, 'Click to continue');
+      ctx.setNext(wait);
     }
 
     function end(title) {
@@ -100,27 +108,27 @@ export default {
 
     ctx.on(board, 'pointermove', e => { pointer = pointIn(e, board); });
     ctx.on(stage, 'pointerdown', e => {
-      if (e.target.closest('#quick')) return;
       pointer = pointIn(e, board);
       if (state === 'ready') return wait();
+      if (state === 'paused') return e.timeStamp - pausedAt > 200 ? wait() : undefined; // ignore a double click
 
       const ms = e.timeStamp - shownAt;
       if (state === 'waiting' || ms <= 0) {
         early++;
         ctx.sound('miss');
-        return s.strict ? end('Too early') : wait('Too early');
+        return s.strict ? end('Too early') : settle('Too early');
       }
       if (flicking && distance(pointer, target) > reach) {
         wrong++;
         ctx.sound('miss');
         return s.strict ? end('Missed') : undefined;
       }
-      clearTimeout(timer);
       times.push(ms);
       ctx.sound('hit');
-      next(!flicking && s.showLast ? fmtMs(ms) : undefined);
+      round++;
+      settle(fmtMs(ms));
     });
 
-    return { begin: () => wait() };
+    return { begin: wait };
   },
 };

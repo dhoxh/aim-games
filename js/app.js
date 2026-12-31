@@ -1,15 +1,8 @@
 import * as store from './store.js';
 import { el, svg } from './util.js';
 import { resultsCard } from './results.js';
-import reaction from './games/reaction.js';
-import tracking from './games/tracking.js';
-import ballsheet from './games/ballsheet.js';
-import wall from './games/wall.js';
-import donttap from './games/donttap.js';
-import tiles from './games/tiles.js';
-import schulte from './games/schulte.js';
-
-const GAMES = [reaction, tracking, ballsheet, wall, donttap, tiles, schulte];
+import { CATALOG, ENTRIES } from './catalog.js';
+import { CROSSHAIRS, CROSSHAIR_SETTINGS, crosshairImage, cursorCss, cursorRadius } from './cursor.js';
 
 const GLOBAL = [
   'Look',
@@ -19,45 +12,31 @@ const GLOBAL = [
   { key: 'targetOpacity', label: 'Target opacity', type: 'range', min: 5, max: 100, step: 5, unit: '%', def: 100 },
   { key: 'hit', label: 'Hit color', type: 'color', def: '#1a9c4b' },
   { key: 'miss', label: 'Miss color', type: 'color', def: '#d92d20' },
-  'Cursor',
-  { key: 'shape', label: 'Shape', type: 'select', def: 'ball', options: [['ball', 'Ball'], ['ring', 'Ring'], ['system', 'System arrow']] },
-  { key: 'size', label: 'Size', type: 'range', min: 4, max: 128, step: 2, unit: 'px', def: 18, when: s => s.shape !== 'system' },
-  { key: 'color', label: 'Color', type: 'color', def: '#ff0000', when: s => s.shape !== 'system' },
-  { key: 'opacity', label: 'Opacity', type: 'range', min: 10, max: 100, step: 5, unit: '%', def: 100, when: s => s.shape !== 'system' },
-  { key: 'outline', label: 'Outline', type: 'range', min: 0, max: 12, step: 1, unit: 'px', def: 0, when: s => s.shape !== 'system' },
-  { key: 'outlineColor', label: 'Outline color', type: 'color', def: '#ffffff', when: s => s.shape === 'ball' && s.outline > 0 },
-  { key: 'dot', label: 'Center dot', type: 'range', min: 0, max: 20, step: 1, unit: 'px', def: 0, when: s => s.shape !== 'system' },
-  { key: 'dotColor', label: 'Dot color', type: 'color', def: '#ffffff', when: s => s.shape !== 'system' && s.dot > 0 },
+  'Crosshair',
+  ...CROSSHAIR_SETTINGS,
   'Sound',
   { key: 'volume', label: 'Volume', type: 'range', min: 0, max: 100, step: 5, unit: '%', def: 30 },
   { key: 'pitch', label: 'Hit pitch', type: 'range', min: 100, max: 2000, step: 20, unit: 'Hz', def: 880 },
   { key: 'missSound', label: 'Sound on a miss', type: 'toggle', def: true },
 ];
 
-const CURSOR_SIZE = GLOBAL.find(i => i.key === 'size').def;
+const DEFAULT_RADIUS = cursorRadius(store.getSettings('', GLOBAL));
 
 const $ = id => document.getElementById(id);
 const home = $('home'), stage = $('stage'), quick = $('quick'), hud = $('hud'), board = $('board'), note = $('note'), panel = $('panel');
 
 let game, run, global, panelTab = 'game';
 
-/* ---------- cursor, look, sound ---------- */
+/* ---------- look, crosshair, sound ---------- */
 
-function cursorImage({ shape, size, color, opacity, outline, outlineColor, dot, dotColor }) {
-  if (shape === 'system') return 'auto';
-  const r = size / 2;
-  const line = Math.min(shape === 'ring' ? Math.max(outline, 2) : outline, r);
-  const [fill, stroke] = shape === 'ring' ? ['none', color] : [color, outlineColor];
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'>`
-    + `<g opacity='${opacity / 100}'><circle cx='${r}' cy='${r}' r='${r - line / 2}' fill='${fill}' stroke='${stroke}' stroke-width='${line}'/></g>`
-    + `<circle cx='${r}' cy='${r}' r='${Math.min(dot / 2, r)}' fill='${dotColor}'/></svg>`;
-  return `url("data:image/svg+xml;base64,${btoa(svg)}") ${r} ${r}, crosshair`;
+// The shared crosshair, unless this game has its own.
+function crosshairFor(s) {
+  return { ...global, ...CROSSHAIRS.find(c => c.id === s?.crosshair)?.set };
 }
 
 function applyGlobal() {
   global = store.getSettings('global', GLOBAL);
   const root = document.documentElement.style;
-  root.setProperty('--cursor', cursorImage(global));
   root.setProperty('--ball', global.color);
   for (const key of ['bg', 'board', 'target', 'hit', 'miss']) root.setProperty(`--${key}`, global[key]);
   root.setProperty('--target-opacity', global.targetOpacity / 100);
@@ -102,23 +81,27 @@ function setHud(values) {
   }
 }
 
-// The game's current settings, how it scores, and the best result under those rules.
-function rules(g) {
-  const s = store.getSettings(g.id, g.settings);
+// A game's settings (plus an entry's mode), how it scores, and the best result under those rules.
+function rules(g, mode = {}) {
+  const s = { ...store.getSettings(g.id, g.settings), ...mode };
   const { lower, format } = g.score(s);
-  const cursorSize = global.shape === 'system' ? 0 : global.size;
-  const cat = store.category(g.settings, s) + (g.usesCursorSize?.(s) && cursorSize !== CURSOR_SIZE ? `&cursor=${cursorSize}` : '');
+  const radius = cursorRadius(crosshairFor(s));
+  const cat = store.category(g.settings, s) + (g.usesCursorSize?.(s) && radius !== DEFAULT_RADIUS ? `&cursor=${radius * 2}` : '');
   const [record] = store.getRecords(g.id, cat);
-  return { s, lower, format, cat, best: record ? format(record.value) : '–' };
+  return { s, lower, format, cat, radius, best: record && format(record.value) };
 }
 
 // Resets the current game to its ready state. With `go`, also starts it if it waits for a start.
 function restart(go = false) {
   run?.abort.abort();
-  if (!game) return drawHome();
+  const s = game && store.getSettings(game.id, game.settings);
+  document.documentElement.style.setProperty('--cursor', cursorCss(crosshairFor(s)));
+  if (game) play(go); else drawCatalog();
+}
+
+function play(go) {
   const abort = new AbortController(), { signal } = abort;
-  const cursorRadius = global.shape === 'system' ? 0 : global.size / 2;
-  const { s, lower, format, cat, best } = rules(game);
+  const { s, lower, format, cat, radius, best } = rules(game);
 
   signal.addEventListener('abort', () => document.body.classList.remove('lit'));
 
@@ -128,7 +111,7 @@ function restart(go = false) {
   hudCells.clear();
 
   const ctx = {
-    s, stage, board, cursorRadius, sound,
+    s, stage, board, cursorRadius: radius, sound,
     hud: setHud,
     note: (...content) => note.replaceChildren(...content),
     on: (target, type, fn) => target.addEventListener(type, fn, { signal }),
@@ -163,35 +146,44 @@ function restart(go = false) {
   // game.play returns { begin } if it waits for a click to start.
   run = { abort };
   Object.assign(run, game.play(ctx));
-  setHud({ Best: best });
+  setHud({ Best: best ?? '–' });
   if (go) run.begin?.();
 }
 
-function drawHome() {
-  home.replaceChildren(
-    el('h2', { textContent: 'Quick warm-up. Pick one.' }),
-    el('ul', {}, ...GAMES.map((g, i) => {
-      const thumb = svg('svg', { viewBox: '0 0 100 100', 'aria-hidden': true });
-      thumb.innerHTML = g.thumb;
-      return el('li', {}, el('a', { href: `#${g.id}` },
-        thumb, el('h3', { textContent: g.name }), el('p', { textContent: g.hint }),
-        el('small', {}, el('kbd', { textContent: i + 1 }), `Best ${rules(g).best}`)));
-    })));
+/* ---------- catalog and pages ---------- */
+
+function drawCatalog() {
+  home.replaceChildren(...CATALOG.map(([title, entries]) => el('section', {},
+    el('h2', { textContent: title }),
+    el('ul', {}, ...entries.map(({ slug, game: g, name, hint, picture, set }) => {
+      const image = svg('svg', { viewBox: '-39 0 178 100', 'aria-hidden': true });
+      image.innerHTML = picture;
+      return el('li', {}, el('a', { href: `#${slug}` }, image,
+        el('h3', {}, name, el('b', { textContent: rules(g, set).best ?? '' })), el('p', { textContent: hint })));
+    })))));
 }
 
-// Shows the game named in the URL, or the home page.
+// Shows the entry named in the URL, or the catalog.
 function route() {
-  game = GAMES.find(g => `#${g.id}` === location.hash);
-  document.title = game ? `${game.name} · Aim Games` : 'Aim Games';
+  const entry = ENTRIES.find(e => `#${e.slug}` === location.hash);
+  game = entry?.game;
+  if (entry) store.setSettings(game.id, entry.set);
   home.hidden = !!game;
-  stage.hidden = $('tabs').hidden = !game;
-  for (const a of $('tabs').children) {
-    if (a.hash === location.hash) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  }
+  stage.hidden = quick.hidden = hud.hidden = $('back').hidden = !game;
+  $('title').textContent = game?.name ?? 'Aim Games';
+  document.title = entry ? `${entry.name} · Aim Games` : 'Aim Games';
   panelTab = game ? 'game' : 'global';
   drawPanel();
   drawQuick();
   restart();
+}
+
+// After a mode change, keeps the URL on the matching catalog entry.
+function syncUrl() {
+  const s = store.getSettings(game.id, game.settings);
+  const entry = ENTRIES.find(e => e.game === game && Object.entries(e.set).every(([key, value]) => s[key] === value));
+  history.replaceState(null, '', `#${entry.slug}`);
+  document.title = `${entry.name} · Aim Games`;
 }
 
 /* ---------- customize panel ---------- */
@@ -210,6 +202,16 @@ function control(item, value, change) {
     input.value = value;
     input.onchange = () => change(input.value);
     return [input];
+  }
+  if (item.type === 'crosshairs') {
+    const look = store.getSettings('global', GLOBAL);
+    return CROSSHAIRS.map(({ name, set }) => {
+      const image = crosshairImage({ ...look, ...set });
+      const button = el('button', { type: 'button', title: name, onclick: () => change(set) },
+        image ? el('img', { src: image.src, alt: name }) : name);
+      button.setAttribute('aria-pressed', Object.entries(set).every(([key, v]) => look[key] === v));
+      return button;
+    });
   }
   const toggle = item.type === 'toggle';
   const input = el('input', toggle ? { type: 'checkbox', checked: value } : { type: 'color', value });
@@ -234,6 +236,7 @@ function drawPanel() {
   const changed = () => {
     applyGlobal();
     showRelevant();
+    if (game) syncUrl();
     drawQuick();
     restart();
   };
@@ -241,8 +244,9 @@ function drawPanel() {
   const s = store.getSettings(id, schema);
   const body = schema.map(item => {
     if (typeof item === 'string') return el('h2', { textContent: item });
+    if (item.type === 'crosshairs') return el('div', { className: 'crosshairs' }, ...control(item, null, set => { store.setSettings(id, set); changed(); drawPanel(); }));
     const row = el('label', { className: `row ${item.type}` }, el('span', { textContent: item.label }),
-      ...control(item, s[item.key], v => { store.setSetting(id, item.key, v); changed(); }));
+      ...control(item, s[item.key], v => { store.setSettings(id, { [item.key]: v }); changed(); }));
     rows.push([item, row]);
     return row;
   });
@@ -266,7 +270,7 @@ function drawPanel() {
   }
 
   panel.replaceChildren(
-    el('div', { className: 'segment' }, ...(game ? [tab('game', game.name)] : []), tab('global', 'Look & cursor')),
+    el('div', { className: 'segment' }, ...(game ? [tab('game', game.name)] : []), tab('global', 'Look & crosshair')),
     el('div', { className: 'rows' }, ...body, foot));
   showRelevant();
 }
@@ -276,7 +280,8 @@ function drawQuick() {
   if (!game) return;
   const s = store.getSettings(game.id, game.settings);
   const change = (key, value) => {
-    store.setSetting(game.id, key, value);
+    store.setSettings(game.id, { [key]: value });
+    syncUrl();
     if (panelTab === 'game') drawPanel();
     restart();
   };
@@ -287,7 +292,7 @@ function drawQuick() {
       input.oninput = () => { readout.textContent = `${input.value}${item.unit}`; change(item.key, +input.value); };
       return el('label', {}, item.label, input, readout);
     }
-    const group = el('div', { className: 'segment' }, ...item.options.map(([value, label]) => {
+    const group = el('div', { className: 'modes' }, ...item.options.map(([value, label]) => {
       const b = el('button', { textContent: label, onclick: () => { change(item.key, value); drawQuick(); } });
       b.setAttribute('aria-pressed', s[item.key] === value);
       return b;
@@ -306,7 +311,6 @@ function togglePanel(open = panel.hidden) {
 
 /* ---------- page events ---------- */
 
-$('tabs').append(...GAMES.map((g, i) => el('a', { href: `#${g.id}`, title: `Press ${i + 1}` }, g.name)));
 $('customize').onclick = () => togglePanel();
 addEventListener('hashchange', route);
 stage.addEventListener('contextmenu', e => e.preventDefault());
@@ -323,8 +327,8 @@ addEventListener('keydown', e => {
   if (game && (e.code === 'Space' || e.key === 'r')) {
     e.preventDefault();
     if (e.code === 'Space' && run.next && !run.abort.signal.aborted) run.next(); else restart(true);
-  } else if (GAMES[e.key - 1]) {
-    location.hash = GAMES[e.key - 1].id;
+  } else if (ENTRIES[e.key - 1]) {
+    location.hash = ENTRIES[e.key - 1].slug;
   } else if (e.key === 'h') {
     location.hash = '';
   }

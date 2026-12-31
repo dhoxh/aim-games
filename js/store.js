@@ -1,7 +1,7 @@
 // Settings and records, kept in one localStorage entry.
 //
 // A settings schema is an array. A string starts a section; an object is a setting:
-//   { key, label, type: 'range' | 'select' | 'toggle' | 'color', def, ... }
+//   { key, label, type: 'range' | 'select' | 'toggle' | 'color' | 'crosshairs', def, ... }
 //   quick: true -> also shown on the game screen, not just in the panel
 //   look: true  -> cosmetic, so changing it keeps the same personal best
 //   when: s => bool -> only shown (and only counted) when it applies
@@ -40,8 +40,8 @@ export function getSettings(id, schema) {
   return Object.fromEntries(schema.filter(i => i.key).map(i => [i.key, saved[i.key] ?? i.def]));
 }
 
-export function setSetting(id, key, value) {
-  (data.settings[id] ??= {})[key] = value;
+export function setSettings(id, changes) {
+  Object.assign(data.settings[id] ??= {}, changes);
   save();
 }
 

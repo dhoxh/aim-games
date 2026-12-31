@@ -5,9 +5,7 @@ const frenzy = s => s.mode === 'frenzy', patterns = s => s.mode === 'patterns';
 export default {
   id: 'donttap',
   name: "Don't Tap",
-  hint: 'Tap the dark tiles. Only the dark tiles.',
   credit: { name: 'donttap', by: 'Sentero-esp12', url: 'https://github.com/donttap/donttap' },
-  thumb: '<rect class="b" x="18" y="18" width="64" height="64"/><path class="t" d="M34 18h16v16H34zM66 34h16v16H66zM18 66h16v16H18z"/><path class="g" d="M18 18h64v64H18zM34 18v64M50 18v64M66 18v64M18 34h64M18 50h64M18 66h64"/><circle class="c" cx="42" cy="26" r="5"/>',
   score: s => frenzy(s) ? { lower: false, format: v => `${v} ${v === 1 ? 'point' : 'points'}` } : { lower: true, format: fmtTime },
 
   settings: [

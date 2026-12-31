@@ -12,8 +12,6 @@ const pct = v => `${v.toFixed(1)}%`;
 export default {
   id: 'tracking',
   name: 'Tracking',
-  hint: 'Follow the ball as it glides and darts.',
-  thumb: '<path class="l" d="M12 62C28 20 42 20 50 50S74 82 88 36"/><circle class="t" cx="50" cy="50" r="13"/><circle class="c" cx="50" cy="50" r="5"/>',
   usesCursorSize: s => s.track === 'cursor' && s.hit === 'edge',
   score: () => ({ lower: false, format: pct }),
 
