@@ -3,9 +3,17 @@ import { el, svg, wordmark } from './util.js';
 import { resultsCard } from './results.js';
 import { CATALOG, DAILY, ENTRIES, entryFor } from './catalog.js';
 import * as aimle from './games/aimle.js';
+import * as input from './input.js';
 import { CROSSHAIRS, CROSSHAIR_SETTINGS, crosshairImage, cursorCss, cursorRadius } from './cursor.js';
 
 const GLOBAL = [
+  'Mouse',
+  { key: 'sens', label: 'Sensitivity', type: 'select', def: 'system', options: [['system', 'Normal pointer'], ['cm360', 'cm/360']] },
+  { key: 'dpi', label: 'DPI', type: 'number', min: 50, max: 32000, step: 1, def: 800, when: s => s.sens === 'cm360' },
+  { key: 'cm360', label: 'cm/360', type: 'number', min: 1, max: 500, step: 0.1, unit: 'cm', def: 35, when: s => s.sens === 'cm360' },
+  { type: 'hint', label: 'The mouse is locked while you play. Esc frees it.', when: s => s.sens === 'cm360' },
+  'Crosshair',
+  ...CROSSHAIR_SETTINGS,
   'Look',
   { key: 'bg', label: 'Background', type: 'color', def: '#e5e5e5' },
   { key: 'board', label: 'Boards and cells', type: 'color', def: '#f6f6f6' },
@@ -14,8 +22,6 @@ const GLOBAL = [
   { key: 'hit', label: 'Hit color', type: 'color', def: '#1a9c4b' },
   { key: 'miss', label: 'Miss color', type: 'color', def: '#d92d20' },
   { key: 'fps', label: 'Show FPS', type: 'toggle', def: true },
-  'Crosshair',
-  ...CROSSHAIR_SETTINGS,
   'Sound',
   { key: 'volume', label: 'Volume', type: 'range', min: 0, max: 100, step: 5, unit: '%', def: 30 },
   { key: 'pitch', label: 'Hit pitch', type: 'range', min: 100, max: 2000, step: 20, unit: 'Hz', def: 880 },
@@ -125,25 +131,28 @@ function rules(g, mode = {}) {
 function restart(go = false) {
   run?.abort.abort();
   const s = game && store.getSettings(game.id, game.settings);
-  document.documentElement.style.setProperty('--cursor', cursorCss(crosshairFor(s)));
+  const look = crosshairFor(s);
+  document.documentElement.style.setProperty('--cursor', cursorCss(look));
+  input.setMouse(global, crosshairImage(look) ?? crosshairImage({ ...look, shape: 'ball' }));
+  if (!game) input.release();
   if (game) play(go); else drawCatalog();
 }
 
 function play(go) {
-  if (!game.score) { launch(game, store.getSettings(game.id, game.settings), 0); return; } // Aimle keeps its own scores
+  if (!game.score) { input.release(); launch(game, store.getSettings(game.id, game.settings), 0); return; } // Aimle keeps its own scores
   const { s, lower, format, cat, radius, best } = rules(game);
   launch(game, s, radius, ({ value = null, title, ...result }) => {
     const record = value === null ? { list: store.getRecords(game.id, cat), rank: -1 } : store.addRecord(game.id, cat, value, lower);
     if (record.list.length) setHud({ Best: format(record.list[0].value) });
     board.replaceChildren(resultsCard({ ...result, title: title ?? format(value), format, ...record, custom: cat !== '', again: () => restart(true) }));
-  });
+  }, { go });
   setHud({ Best: best ?? '–' });
-  if (go) run.begin?.();
 }
 
 // Puts a game on the board. onFinish gets its result: { value, label, title, rows, series, extra, share },
 // where value is the score, or null for a failed run (then title says why).
-function launch(g, s, radius, onFinish, parent) {
+// `go` skips the start card. `parent` and `lead` are for games inside Aimle: its signal, and what the card opens with.
+function launch(g, s, radius, onFinish, { go, parent, lead } = {}) {
   const abort = new AbortController(), { signal } = abort;
   parent?.addEventListener('abort', () => abort.abort());
   // Aimle's challenges share one arena size, so big and small windows play the same.
@@ -178,21 +187,46 @@ function launch(g, s, radius, onFinish, parent) {
       if (signal.aborted) return;
       abort.abort();
       note.replaceChildren();
-      if (parent) { board.classList.remove('boxed'); clearHud(); }
+      if (parent) { board.classList.remove('boxed'); clearHud(); } else input.release();
       onFinish(result);
     },
-    // Runs another game inside this one. Returns what it wrote in the note.
-    play(child, settings, done) {
-      launch(child, { ...store.getDefaults(child.settings), ...settings }, 0, done, signal);
-      return [...note.childNodes];
-    },
+    // Runs another game inside this one.
+    play: (child, settings, done, intro) => launch(child, { ...store.getDefaults(child.settings), ...settings }, 0, done, { parent: signal, lead: intro }),
+    release: input.release,
   };
-  // game.play returns { begin } if it waits for a click to start, { locked } if Space must not restart it,
+  // game.play may return { begin }, called when the player starts, { locked } if Space must not restart it,
   // and { stop } if it has something to undo when the player leaves.
-  if (parent) { g.play(ctx); return; }
-  run = { abort };
-  Object.assign(run, g.play(ctx));
-  signal.addEventListener('abort', () => run.stop?.());
+  if (!parent) run = { abort };
+  const api = g.play(ctx) ?? {};
+  if (!parent) {
+    Object.assign(run, api);
+    signal.addEventListener('abort', () => run.stop?.());
+  }
+  if (!g.how) return; // Aimle has its own start page
+  if (go) { input.hold(null); input.open(); api.begin?.(); } else startCard(g, s, api.begin, lead, signal);
+}
+
+// Says what to do before anything counts. A click anywhere, or Space, starts the game.
+function startCard(g, s, begin, lead, signal) {
+  const [goal, scoring] = g.how(s), opened = performance.now();
+  const card = el('div', { className: 'start' }, el('div', {},
+    ...(lead ?? [el('h2', { textContent: entryFor(g, s).name })]),
+    el('p', { className: 'goal', textContent: goal }), el('p', { textContent: scoring }),
+    el('span', { className: 'go', textContent: 'Click to start' }),
+    ...(input.wantsLock() ? [el('small', { textContent: 'Esc frees the mouse' })] : [])));
+  const close = () => { card.remove(); board.classList.remove('ready'); input.hold(null); };
+  const start = e => {
+    if (lead && performance.now() - opened < 500) return; // still clicking from the last challenge
+    close();
+    run.next = null;
+    input.open(e);
+    begin?.();
+  };
+  board.append(card);
+  board.classList.add('ready');
+  run.next = () => start();
+  input.hold(start);
+  signal.addEventListener('abort', close);
 }
 
 /* ---------- catalog and pages ---------- */
@@ -257,6 +291,11 @@ function syncUrl() {
 /* ---------- customize panel ---------- */
 
 function control(item, value, change) {
+  if (item.type === 'number') {
+    const number = el('input', { type: 'number', min: item.min, max: item.max, step: item.step, value });
+    number.onchange = () => { number.value = Math.min(item.max, Math.max(item.min, number.value || item.def)); change(+number.value); };
+    return [number, el('i', { textContent: item.unit ?? '' })];
+  }
   if (item.type === 'range') {
     const range = el('input', { type: 'range', min: item.min, max: item.max, step: item.step, value });
     const number = el('input', { type: 'number', min: item.min, max: item.max, step: item.step, value });
@@ -314,6 +353,7 @@ function drawPanel() {
   const body = schema.map(item => {
     if (typeof item === 'string') return el('h2', { textContent: item });
     if (item.type === 'crosshairs') return el('div', { className: 'crosshairs' }, ...control(item, null, set => { store.setSettings(id, set); changed(); drawPanel(); }));
+    if (item.type === 'hint') { const hint = el('p', { className: 'hint', textContent: item.label }); rows.push([item, hint]); return hint; }
     const row = el('label', { className: `row ${item.type}` }, el('span', { textContent: item.label }),
       ...control(item, s[item.key], v => { store.setSettings(id, { [item.key]: v }); changed(); }));
     rows.push([item, row]);
@@ -341,7 +381,7 @@ function drawPanel() {
   }
 
   panel.replaceChildren(
-    el('div', { className: 'segment' }, ...(game ? [tab('game', game.name)] : []), tab('global', 'Look & crosshair')),
+    el('div', { className: 'segment' }, ...(game ? [tab('game', game.name)] : []), tab('global', 'Mouse & look')),
     el('div', { className: 'rows' }, ...body, foot));
   showRelevant();
 }
@@ -393,7 +433,7 @@ addEventListener('click', e => {
 
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  if (e.key === 'Escape') return togglePanel();
+  if (e.key === 'Escape') return input.locked() || togglePanel();
   if (e.target.closest?.('input, select, button, summary')) return;
   if (game && (e.code === 'Space' || e.key === 'r')) {
     e.preventDefault();

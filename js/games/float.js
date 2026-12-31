@@ -1,10 +1,11 @@
 import { rand, pick, clamp, ball, pointIn, distance } from '../util.js';
-import { RUSH_SETTINGS, rushScore, rush } from '../rush.js';
+import { RUSH_SETTINGS, rushScore, rushHow, rush } from '../rush.js';
 
 export default {
   id: 'float',
   name: 'Float',
   score: rushScore('target'),
+  how: rushHow('Click the balls while they move.'),
 
   settings: [
     ...RUSH_SETTINGS,

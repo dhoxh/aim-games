@@ -120,7 +120,6 @@ export const medal = r => {
   const name = r && rankOf(r.points).name;
   return el('i', { className: `medal ${name?.toLowerCase() ?? ''}`, title: name ?? '' });
 };
-const medals = scores => el('span', { className: 'medals' }, ...CHALLENGES.map((_, i) => medal(scores[i])));
 
 function countdown() {
   const now = new Date(), left = Math.max(0, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000;
@@ -165,33 +164,28 @@ export default {
       next(start);
     }
 
+    // Each challenge opens with a card: how the last one went, then what this one asks for.
     function start() {
-      ctx.setNext(null);
-      const i = scores.length, c = plan[i];
-      board.replaceChildren();
+      const i = scores.length, c = plan[i], last = scores[i - 1];
+      const intro = [
+        el('p', { className: 'last' }, ...(last
+          ? [medal(last), `${plan[i - 1].kind}: ${last.points} points, ${rankOf(last.points).name}`, el('span', { textContent: last.detail })]
+          : [`Aimle #${day}`]), el('span', { textContent: `${i + 1} of ${plan.length}` })),
+        el('h2', {}, `${c.kind}: ${c.title}`),
+      ];
       seedRandom(day * 100 + i); // the same layout for everyone
-      const prompt = ctx.play(c.game, c.set, result => {
+      ctx.play(c.game, c.set, result => {
         seedRandom();
         const { format } = c.game.score({ ...store.getDefaults(c.game.settings), ...c.set });
         scores.push({ points: c.score(result), detail: result.value == null ? result.title ?? '–' : format(result.value) });
         if (!practice) store.saveDaily(day, scores);
-        if (finished(scores)) final(); else between();
-      });
+        if (finished(scores)) final(); else start();
+      }, intro);
       ctx.hud({ Challenge: `${i + 1}/${plan.length}` });
-      ctx.note(el('b', { textContent: `${c.title}. ` }), `${c.text} `, ...prompt);
-    }
-
-    function between() {
-      const i = scores.length, last = scores[i - 1], c = plan[i];
-      card(
-        headline(`${plan[i - 1].kind}: ${last.detail}`, `${last.points} points`, el('em', {}, medal(last), rankOf(last.points).name)),
-        el('p', { className: 'lead' }, medals(scores)),
-        el('p', { className: 'lead' }, 'Next is ', el('b', { textContent: c.kind }), `. ${c.title}: ${c.text}`),
-        el('div', { className: 'actions' }, button('Next', start), el('span', { textContent: 'or press Space' })));
-      next(start);
     }
 
     function final() {
+      ctx.release();
       const { streak, played, best } = status(day), sum = total(scores);
       const timer = el('b', { textContent: countdown() });
       const rank = rankOf(sum / plan.length);

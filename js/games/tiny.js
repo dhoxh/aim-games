@@ -1,11 +1,12 @@
 import { rand, ball, pointIn, distance } from '../util.js';
-import { RUSH_SETTINGS, rushScore, rush } from '../rush.js';
+import { RUSH_SETTINGS, rushScore, rushHow, rush } from '../rush.js';
 
 export default {
   id: 'tiny',
   name: 'Tiny Targets',
   crosshair: 'plus',
   score: rushScore('target'),
+  how: rushHow('Click the tiny dots. Precision first, then speed.'),
 
   settings: [
     ...RUSH_SETTINGS,

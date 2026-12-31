@@ -121,7 +121,7 @@ a:hover > .thumb .scene { transform: scale(1.07); }
 .schulte .cell { color: var(--target); font-weight: 700; }
 .schulte .cell span { font-size: calc(var(--side) / var(--n) * 0.75 * var(--font) * var(--fit, 1)); line-height: 1; opacity: var(--target-opacity); pointer-events: none; }
 .schulte.waiting .cell span { opacity: 0.15; }
-.schulte.hover .cell:hover { box-shadow: inset 0 0 0 2px var(--target); }
+.schulte.hover .cell:is(:hover, .over) { box-shadow: inset 0 0 0 2px var(--target); }
 .schulte .left { background: var(--left); }
 .schulte .right { background: var(--right); }
 .schulte .next { background: color-mix(in srgb, var(--ball) 35%, var(--board)); }
@@ -140,7 +140,6 @@ a:hover > .thumb .scene { transform: scale(1.07); }
 @media (prefers-reduced-motion: reduce) { .blob { animation: none; } .scene { transition: none; } a:hover > .thumb .scene { transform: none; } }
 
 /* ---------- Aimle ---------- */
-.medals { display: inline-flex; gap: 7px; }
 .medal { flex: none; width: 17px; height: 17px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--metal, var(--line)) 45%, #fff), var(--metal, var(--line)) 58%); }
 .unranked { --metal: #55585c; }
 .bronze { --metal: #b06a35; }
@@ -158,6 +157,19 @@ a:hover > .thumb .scene { transform: scale(1.07); }
 .plan em b { min-width: 1.9em; color: var(--ink); text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .daily .headline em { display: inline-flex; align-items: center; gap: 8px; border-color: var(--line); vertical-align: 10px; }
 .again.plain { border: 1px solid var(--line); background: none; color: var(--ink); }
+#aim { position: fixed; top: 0; left: 0; z-index: 3; max-width: none; pointer-events: none; will-change: transform; }
+
+/* The card that opens every game */
+#board.ready > :not(.start) { opacity: 0.14; }
+.start { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 16px; }
+.start > div { width: min(480px, 100%); padding: 30px 34px 32px; border-radius: 24px; background: var(--ink); color: var(--bg); }
+.start h2 { margin-bottom: 14px; font-size: 34px; font-weight: 650; line-height: 1.1; letter-spacing: -0.025em; }
+.start .goal { text-wrap: balance; margin-bottom: 6px; font-size: 21px; font-weight: 500; line-height: 1.3; }
+.start p, .start small { color: color-mix(in srgb, var(--bg) 72%, var(--ink)); }
+.start .goal { color: var(--bg); }
+.start .go { display: inline-block; margin: 22px 16px 0 0; padding: 10px 24px; border-radius: 99px; background: var(--bg); color: var(--ink); font-weight: 600; }
+.start .last { display: flex; align-items: center; gap: 9px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid color-mix(in srgb, var(--bg) 22%, var(--ink)); font-variant-numeric: tabular-nums; }
+.start .last span:last-child { margin-left: auto; }
 #fps { position: absolute; right: 24px; bottom: 14px; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; pointer-events: none; }
 #note b { color: var(--ink); font-weight: 600; }
 
@@ -213,6 +225,7 @@ figure svg { display: block; width: 100%; margin-bottom: 12px; }
 .row [type=color] { width: 44px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
 .row [type=color]::-webkit-color-swatch-wrapper { padding: 3px; }
 .row [type=color]::-webkit-color-swatch { border: 0; border-radius: 3px; }
+.hint { margin: 6px 0 4px; color: var(--muted); font-size: 15px; }
 .crosshairs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 6px 0 8px; }
 .crosshairs button { display: grid; place-items: center; height: 44px; padding: 0; border-radius: 8px; font-size: 12px; }
 .crosshairs [aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
@@ -244,6 +257,8 @@ figure svg { display: block; width: 100%; margin-bottom: 12px; }
   .today .medal { width: 13px; height: 13px; }
   #fps { right: 16px; bottom: 4px; font-size: 13px; }
   #panel { position: absolute; inset: 40% 0 0; width: auto; background: var(--bg); border: 0; border-top: 1px solid var(--line); padding-top: 12px; z-index: 1; }
+  .start > div { padding: 24px; }
+  .start h2 { font-size: 28px; }
   .plan small { display: none; }
   .daily .headline { margin-bottom: 14px; }
   .headline strong { font-size: 44px; }

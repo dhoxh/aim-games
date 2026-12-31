@@ -45,6 +45,8 @@ export default {
   name: 'Schulte',
   credit: { name: 'Schulte Tables', by: 'qqwref and drafterleo', url: 'https://github.com/qqwref/schulte' },
   score: () => ({ lower: true, format: fmtTime }),
+  how: s => [`${s.input === 'hover' ? 'Point at' : 'Click'} the ${s.symbols === 'letters' ? 'letters' : 'numbers'} in order, as fast as you can.`,
+    frenzy(s) ? `You only see the next ${s.visible === 1 ? 'one' : s.visible}.` : blind(s) ? 'Memorize them first: they hide after your first click.' : s.input === 'sides' ? 'Left or right click, depending on the color.' : 'Your total time counts.'],
 
   settings: [
     'Mode',
@@ -281,7 +283,7 @@ export default {
     const lists = deal();
     paint();
     grid.classList.add('waiting');
-    ctx.note('Click to start. Find ', ...guide(lists));
+    ctx.note('Find ', ...guide(lists));
     status();
     ctx.loop(t => { if (running && startedAt !== undefined) status(t); });
     return { begin: startRound };

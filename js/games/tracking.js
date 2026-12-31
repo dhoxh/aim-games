@@ -9,6 +9,9 @@ export default {
   name: 'Tracking',
   usesCursorSize: s => s.track === 'cursor' && s.hit === 'edge',
   score: () => ({ lower: false, format: pct }),
+  how: s => s.track === 'eyes'
+    ? [`Follow the ${s.shape} with your eyes only.`, `${s.time} seconds, no score.`]
+    : [`Keep your crosshair on the ${s.shape}.`, `${s.time} seconds, from when you first touch it. Time on target counts.`],
 
   settings: [
     'Run',
@@ -45,7 +48,7 @@ export default {
     board.append(target);
     target.move(board.clientWidth / 2, board.clientHeight / 2);
     ctx.hud({ Time: `${s.time.toFixed(1)} s`, ...(scored && { 'On target': '–' }) });
-    ctx.note(scored ? `Touch the ${s.shape} to start` : 'Click to start, then follow it with your eyes');
+    if (scored) ctx.note(`The clock starts when you touch the ${s.shape}`);
 
     function begin() {
       if (started) return;
@@ -97,6 +100,6 @@ export default {
     ctx.on(window, 'pointermove', follow);
     ctx.on(board, 'pointerdown', e => { if (scored) follow(e); else begin(); });
 
-    return { begin };
+    return scored ? {} : { begin };
   },
 };

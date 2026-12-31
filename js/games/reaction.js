@@ -7,6 +7,9 @@ export default {
   name: 'Reaction',
   usesCursorSize: s => flick(s) && s.hit === 'edge',
   score: () => ({ lower: true, format: fmtMs }),
+  how: s => flick(s)
+    ? ['A ball appears. Flick to it and click.', `${s.balls} balls. Your average time counts.`]
+    : ['Click anywhere the moment the screen changes color.', `${s.balls} rounds. Your average time counts.`],
 
   settings: [
     'Run',
@@ -38,9 +41,8 @@ export default {
     target.move(board.clientWidth / 2, board.clientHeight / 2);
     const say = (text, detail = '') => message.replaceChildren(el('strong', { textContent: text }), el('span', { textContent: detail }));
     const show = on => { if (flicking) target.hidden = !on; else ctx.lightUp(on, s.goColor); };
-    const status = () => ctx.hud({ Round: `${Math.min(round + 1, s.balls)}/${s.balls}`, });
+    const status = () => ctx.hud({ Round: `${Math.min(round + 1, s.balls)}/${s.balls}`, ...(!s.confirm && { Last: times.length ? fmtMs(times.at(-1)) : '–' }) });
     status();
-    if (flicking) ctx.note('Click to start'); else say('Click to start');
 
     function place() {
       const w = board.clientWidth, h = board.clientHeight;
@@ -57,8 +59,7 @@ export default {
       state = 'waiting';
       ctx.setNext(null);
       status();
-      // In Flick the words stay out of the way of the ball.
-      if (flicking) { say(''); ctx.note(waitText); } else say(waitText);
+      if (flicking) { say(''); ctx.note(round ? '' : waitText); } else say(waitText);
       show(false);
       clearTimeout(timer);
       timer = ctx.wait(rand(Math.min(s.delayMin, s.delayMax), Math.max(s.delayMin, s.delayMax)), () => {
@@ -81,7 +82,12 @@ export default {
       clearTimeout(timer);
       if (round === s.balls) return end();
       show(false);
-      if (!s.confirm) { wait(); return say(text); }
+      if (!s.confirm) {
+        wait();
+        // Without a pause, Flick keeps the middle clear: the next ball could be there. Times are in the top bar.
+        if (!flicking) say(text); else if (text.startsWith('Too')) ctx.note(text);
+        return;
+      }
       state = 'paused';
       pausedAt = performance.now();
       ctx.note('');

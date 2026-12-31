@@ -1,10 +1,11 @@
 import { pick, shuffle, el } from '../util.js';
-import { RUSH_SETTINGS, rushScore, rush } from '../rush.js';
+import { RUSH_SETTINGS, rushScore, rushHow, rush } from '../rush.js';
 
 export default {
   id: 'tiles',
   name: 'Tile Frenzy',
   score: rushScore('tile'),
+  how: rushHow('Click the tiles. Each one moves when you hit it.'),
 
   settings: [
     ...RUSH_SETTINGS,

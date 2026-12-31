@@ -5,6 +5,7 @@ export default {
   name: 'Ballsheet Wall',
   usesCursorSize: s => s.hit === 'edge',
   score: () => ({ lower: true, format: fmtTime }),
+  how: s => [`${s.collect === 'click' ? 'Click' : 'Touch'} every ball, in any order.`, `${s.count} balls. The clock runs from the first to the last${s.penalty && s.collect === 'click' ? `, and a miss costs ${s.penalty} s` : ''}.`],
 
   settings: [
     'Wall',
@@ -43,7 +44,7 @@ export default {
     const total = () => clock + misses * s.penalty * 1000;
     const status = () => ctx.hud({ Time: `${(total() / 1000).toFixed(1)} s`, Left: balls.length });
     status();
-    ctx.note(`${s.collect === 'click' ? 'Click' : 'Touch'} any ball to start`);
+    ctx.note('The clock starts with the first ball');
 
     function end(failed) {
       ctx.finish({

@@ -7,6 +7,8 @@ export default {
   name: "Don't Tap",
   credit: { name: 'donttap', by: 'Sentero-esp12', url: 'https://github.com/donttap/donttap' },
   score: s => frenzy(s) ? { lower: false, format: v => `${v} ${v === 1 ? 'point' : 'points'}` } : { lower: true, format: fmtTime },
+  how: s => [frenzy(s) ? 'Tap the dark tiles. A new one appears each time.' : `Clear all the dark tiles, ${s.count} times over.`,
+    `${frenzy(s) ? `${s.time} seconds, from your first tap.` : 'The clock runs from your first tap.'}${s.strict ? ' One wrong tap ends it.' : ''}`],
 
   settings: [
     'Run',
@@ -43,7 +45,7 @@ export default {
     // Frenzy needs one empty cell for a tapped tile to move to.
     deal(timed ? Math.min(s.tiles, cells.length - 1) : s.patternTiles);
     status();
-    ctx.note('Tap a dark tile to start');
+    ctx.note('The clock starts on your first tap');
 
     function status() {
       ctx.hud(timed

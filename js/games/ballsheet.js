@@ -6,6 +6,7 @@ export default {
   credit: { name: 'BallSheet', by: 'dphdmn', url: 'https://github.com/helloimxtal/ballsheet' },
   usesCursorSize: s => s.hit === 'edge',
   score: () => ({ lower: false, format: fmtTime }),
+  how: s => [`${s.collect === 'touch' ? 'Touch' : 'Click'} the ball. It jumps, and you chase it.`, 'Each ball adds points, but your score drains faster and faster. Last as long as you can.'],
 
   settings: [
     'Run',
@@ -37,7 +38,7 @@ export default {
 
     target.move(arena.clientWidth / 2, arena.clientHeight / 2);
     status(0, 0);
-    ctx.note(`${s.collect === 'touch' ? 'Touch' : 'Click'} the ball to start`);
+    ctx.note('The clock starts with the first ball');
 
     function status(drain, rate) {
       ctx.hud({ Score: Math.max(0, Math.round(score)) });

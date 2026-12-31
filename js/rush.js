@@ -9,6 +9,8 @@ export const RUSH_SETTINGS = [
 
 export const rushScore = noun => s => ({ lower: false, format: v => `${v} ${s.onMiss === 'point' ? 'point' : noun}${v === 1 ? '' : 's'}` });
 
+export const rushHow = goal => s => [goal, `Hit as many as you can in ${s.time} seconds.${{ point: ' A miss costs a point.', end: ' One miss ends it.', count: '' }[s.onMiss]}`];
+
 // find(e) returns the target under the pointer, if any. replace(target) puts it somewhere new.
 export function rush({ s, board, ...ctx }, noun, find, replace) {
   const times = [], Noun = noun[0].toUpperCase() + noun.slice(1);
@@ -16,7 +18,7 @@ export function rush({ s, board, ...ctx }, noun, find, replace) {
   const score = () => hits - (s.onMiss === 'point' ? misses : 0);
   const status = () => ctx.hud({ Time: `${Math.max(0, s.time - clock).toFixed(1)} s`, Score: score() });
   status();
-  ctx.note(`Click a ${noun} to start`);
+  ctx.note('The clock starts on your first hit');
 
   function end() {
     ctx.finish({

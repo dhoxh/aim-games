@@ -18,6 +18,7 @@ export default {
   id: 'defend',
   name: 'Defend',
   score: () => ({ lower: false, format: v => `${v} stopped` }),
+  how: s => ['Click the attackers before they reach the blob.', `${s.wave === 'mixed' || s.wave === 'heavies' ? 'Big ones take three clicks. ' : ''}${s.time ? `Hold out for ${s.time} seconds.` : 'It gets harder until the blob falls.'}`],
 
   settings: [
     'Blob',
@@ -44,7 +45,6 @@ export default {
       blob.style.scale = 0.55 + 0.45 * Math.max(0, health) / s.health;
     };
     status();
-    ctx.note('Click to start, then stop them before they reach the blob');
 
     const harder = () => 1 + s.ramp / 100 * clock / 10;
 
